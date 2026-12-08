@@ -402,6 +402,10 @@
 				</label>
 				<div class="hint">QR langsung bisa dicetak. Halaman menampilkan "belum aktif" sampai diisi lewat Edit.</div>
 
+				<label>Nama Toko (opsional):</label>
+				<input type="text" id="store_name" placeholder="contoh: Barber Shop Budi">
+				<div class="hint">Tampil sebagai judul halaman bio. Kosong = pakai short code.</div>
+
 				<div id="urlGroup">
 					<label id="urlLabel">Target URL (Link Maps Review / Web):</label>
 					<input type="text" id="target_url" placeholder="https://g.page/r/... atau g.page/r/..." autocapitalize="none">
@@ -558,6 +562,10 @@
 				<button type="button" onclick="closeEditModal()" class="btn-sm btn-edit" style="width:auto; padding:6px 12px;">Tutup</button>
 			</h2>
 			<div class="hint" style="margin-bottom:8px;">QR Code lama tetap aktif dan otomatis mengarah ke tujuan terbaru.</div>
+
+			<label>Nama Toko:</label>
+			<input type="text" id="edit_store_name" placeholder="contoh: Barber Shop Budi">
+			<div class="hint">Tampil sebagai judul halaman bio. Kosong = pakai short code.</div>
 
 			<div id="editSingleGroup">
 				<label>Target URL Baru:</label>
@@ -1512,6 +1520,7 @@
 						<td class="cell-top">
 							<a href="/r/${safeCode}" target="_blank" class="code-link">/r/${item.short_code}</a>
 							<span class="badge badge-${item.category}">${item.category}</span>
+							${item.store_name ? `<div style="font-size:11.5px; color:#475569; margin-top:3px;">${escapeXml(item.store_name)}</div>` : ''}
 						</td>
 						<td data-label="Kategori" class="hide-mobile"><span class="badge badge-${item.category}">${item.category}</span></td>
 						<td data-label="Target URL" class="url-cell" title="${safeTitle}">${displayTarget}</td>
@@ -1546,6 +1555,7 @@
 			editingLinkCategory = item.category;
 			editingLinkCode = item.short_code;
 			document.getElementById('editModalTitle').innerText = `Edit /r/${item.short_code}`;
+			document.getElementById('edit_store_name').value = item.store_name || '';
 
 			const singleGroup = document.getElementById('editSingleGroup');
 			const bioGroup = document.getElementById('editBioGroup');
@@ -1642,16 +1652,17 @@
 			const newTarget = editingLinkCategory === 'Bio'
 				? collectBioPayload('editBioRows')
 				: normalizeUrlClient(document.getElementById('edit_target_url').value);
+			const storeName = document.getElementById('edit_store_name').value.trim();
 
-			if (!newTarget) {
-				alert('Target URL atau minimal 1 tombol Bio wajib diisi.');
+			if (!newTarget && !storeName) {
+				alert('Isi minimal nama toko, target URL, atau 1 tombol Bio.');
 				return;
 			}
 
 			const res = await fetch('/api/update', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ id: editingLinkId, target_url: newTarget })
+				body: JSON.stringify({ id: editingLinkId, target_url: newTarget, store_name: storeName })
 			});
 			const data = await res.json();
 			if (!res.ok) {
@@ -1689,6 +1700,7 @@
 			const payload = {
 				category: cat,
 				short_code: shortCodeVal,
+				store_name: document.getElementById('store_name').value.trim(),
 				target_url: targetVal,
 				wa_phone: booking ? '' : document.getElementById('wa_phone').value,
 				wa_text: booking ? '' : document.getElementById('wa_text').value

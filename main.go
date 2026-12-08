@@ -33,6 +33,7 @@ type Link struct {
 	LastDevice  string `json:"last_device"`
 	LastScanned string `json:"last_scanned"`
 	CreatedAt   string `json:"created_at"`
+	StoreName   string `json:"store_name"`
 }
 
 type BioItem struct {
@@ -313,6 +314,7 @@ func ensureSchema(db *sql.DB) error {
 		{"last_device", `ALTER TABLE links ADD COLUMN last_device TEXT DEFAULT '-'`},
 		{"last_scanned", `ALTER TABLE links ADD COLUMN last_scanned TEXT DEFAULT '-'`},
 		{"avatar", `ALTER TABLE links ADD COLUMN avatar TEXT DEFAULT ''`},
+		{"store_name", `ALTER TABLE links ADD COLUMN store_name TEXT DEFAULT ''`},
 	}
 
 	for _, m := range migrations {
@@ -414,7 +416,7 @@ var bioTmpl = template.Must(template.New("bio").Parse(`<!DOCTYPE html>
 	<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 	<meta name="theme-color" content="#f9fbfd">
 	<meta name="robots" content="noindex">
-	<title>{{.ShortCode}} — Tautan UMKM</title>
+	<title>{{.Title}} — Tautan UMKM</title>
 	<style>
 		:root {
 			--bg: #f9fbfd;
@@ -525,9 +527,9 @@ var bioTmpl = template.Must(template.New("bio").Parse(`<!DOCTYPE html>
 		{{if .AvatarURL}}
 		<img class="avatar" src="{{.AvatarURL}}" alt="">
 		{{else}}
-		<div class="avatar" aria-hidden="true">{{printf "%.1s" .ShortCode}}</div>
+		<div class="avatar" aria-hidden="true">{{printf "%.1s" .Title}}</div>
 		{{end}}
-		<h1>{{.ShortCode}}</h1>
+		<h1>{{.Title}}</h1>
 		<p class="sub">{{if .Sub}}{{.Sub}}{{else}}Pilih tautan tujuan di bawah ini{{end}}</p>
 		{{if .Items}}
 		<nav class="links">
@@ -549,8 +551,8 @@ func handleRedirect(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var linkID int
-	var category, targetURL, avatar string
-	err := db.QueryRow("SELECT id, category, target_url, avatar FROM links WHERE short_code = ?", code).Scan(&linkID, &category, &targetURL, &avatar)
+	var category, targetURL, avatar, storeName string
+	err := db.QueryRow("SELECT id, category, target_url, avatar, store_name FROM links WHERE short_code = ?", code).Scan(&linkID, &category, &targetURL, &avatar, &storeName)
 	if err != nil {
 		http.Error(w, "Link tidak ditemukan atau sudah dihapus", http.StatusNotFound)
 		return
@@ -593,14 +595,18 @@ func handleRedirect(w http.ResponseWriter, r *http.Request) {
 		if len(items) == 0 {
 			sub = "Halaman ini belum aktif. Silakan hubungi pemilik usaha."
 		}
+		title := strings.TrimSpace(storeName)
+		if title == "" {
+			title = code
+		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		_ = bioTmpl.Execute(w, struct {
-			ShortCode string
+			Title     string
 			Items     []BioItem
 			AvatarURL string
 			Sub       string
 		}{
-			ShortCode: code,
+			Title:     title,
 			Items:     items,
 			AvatarURL: avatarURL,
 			Sub:       sub,
@@ -732,7 +738,7 @@ func handleDownloadQR(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleListLinks(w http.ResponseWriter, r *http.Request) {
-	rows, err := db.Query(`SELECT id, short_code, category, target_url, click_count, last_device, last_scanned, created_at FROM links ORDER BY id DESC`)
+	rows, err := db.Query(`SELECT id, short_code, category, target_url, click_count, last_device, last_scanned, created_at, store_name FROM links ORDER BY id DESC`)
 	if err != nil {
 		log.Printf("handleListLinks query error: %v", err)
 		http.Error(w, `{"error":"Gagal membaca data link"}`, http.StatusInternalServerError)
@@ -743,7 +749,7 @@ func handleListLinks(w http.ResponseWriter, r *http.Request) {
 	links := make([]Link, 0)
 	for rows.Next() {
 		var l Link
-		if err := rows.Scan(&l.ID, &l.ShortCode, &l.Category, &l.TargetURL, &l.ClickCount, &l.LastDevice, &l.LastScanned, &l.CreatedAt); err != nil {
+		if err := rows.Scan(&l.ID, &l.ShortCode, &l.Category, &l.TargetURL, &l.ClickCount, &l.LastDevice, &l.LastScanned, &l.CreatedAt, &l.StoreName); err != nil {
 			log.Printf("handleListLinks scan error: %v", err)
 			http.Error(w, `{"error":"Gagal memproses data link"}`, http.StatusInternalServerError)
 			return
@@ -845,6 +851,7 @@ func handleCreateLink(w http.ResponseWriter, r *http.Request) {
 		TargetURL string `json:"target_url"`
 		WaPhone   string `json:"wa_phone"`
 		WaText    string `json:"wa_text"`
+		StoreName string `json:"store_name"`
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -878,7 +885,7 @@ func handleCreateLink(w http.ResponseWriter, r *http.Request) {
 	// Empty finalURL is a booked-but-unfilled QR: allowed on purpose.
 
 	insert := func(code string) error {
-		_, err := db.Exec("INSERT INTO links (short_code, category, target_url) VALUES (?, ?, ?)", code, req.Category, finalURL)
+		_, err := db.Exec("INSERT INTO links (short_code, category, target_url, store_name) VALUES (?, ?, ?, ?)", code, req.Category, finalURL, strings.TrimSpace(req.StoreName))
 		return err
 	}
 
@@ -926,27 +933,40 @@ func handleUpdateLink(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req struct {
-		ID        int    `json:"id"`
-		TargetURL string `json:"target_url"`
+		ID        int     `json:"id"`
+		TargetURL string  `json:"target_url"`
+		StoreName *string `json:"store_name"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.ID == 0 {
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
 
-	var category string
-	_ = db.QueryRow("SELECT category FROM links WHERE id = ?", req.ID).Scan(&category)
+	var category, currentTarget string
+	if err := db.QueryRow("SELECT category, target_url FROM links WHERE id = ?", req.ID).Scan(&category, &currentTarget); err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
 
 	newURL := strings.TrimSpace(req.TargetURL)
 	if !strings.EqualFold(category, "Bio") {
 		newURL = normalizeURL(newURL)
 	}
-	if newURL == "" {
+	// Draft (booked, belum diisi) boleh diganti nama saja; link terisi tidak boleh dikosongkan.
+	if newURL == "" && (strings.TrimSpace(currentTarget) != "" || req.StoreName == nil) {
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
 
-	if _, err := db.Exec("UPDATE links SET target_url = ? WHERE id = ?", newURL, req.ID); err != nil {
+	var err error
+	if req.StoreName != nil && newURL != "" {
+		_, err = db.Exec("UPDATE links SET target_url = ?, store_name = ? WHERE id = ?", newURL, strings.TrimSpace(*req.StoreName), req.ID)
+	} else if req.StoreName != nil {
+		_, err = db.Exec("UPDATE links SET store_name = ? WHERE id = ?", strings.TrimSpace(*req.StoreName), req.ID)
+	} else {
+		_, err = db.Exec("UPDATE links SET target_url = ? WHERE id = ?", newURL, req.ID)
+	}
+	if err != nil {
 		log.Printf("handleUpdateLink error: %v", err)
 		w.WriteHeader(http.StatusInternalServerError)
 		return

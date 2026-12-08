@@ -8,7 +8,7 @@ Dibuat untuk kasus QR review Google Maps, order WhatsApp, katalog digital, dan b
 
 - **Kategori link**: Google Maps, WhatsApp (auto `wa.me` + pesan, nomor `08` → `62`), Katalog, Bio (halaman multi-tombol), General URL.
 - **Booking QR kosong**: cetak QR dulu, isi belakangan. Halaman menampilkan "belum aktif" (200, bukan 404) sampai diisi lewat Edit; kode bisa diketik atau dibuat otomatis (`qr-xxxxx`).
-- **Halaman bio**: kartu modern, foto profil (di-resize otomatis), inisial kode sebagai fallback, dark mode, preview langsung dari dashboard tanpa ikut menghitung scan.
+- **Halaman bio**: nama toko sebagai judul (fallback ke short code), kartu modern, foto profil (di-resize otomatis), inisial sebagai fallback, dark mode, preview langsung dari dashboard tanpa ikut menghitung scan.
 - **QR custom**: bentuk modul (dots/rounded/pill/square), mata sudut, gradasi 2 warna, logo tengah + bingkai, caption cetak, preset tema. Export PNG 512/1024 dan SVG.
 - **Statistik**: scan harian 7/30 hari, total, breakdown perangkat (Android/iOS/Desktop/Other), filter per barcode.
 - **Manajemen**: tabel link + pencarian, edit target tanpa ganti QR, reset statistik, hapus, export CSV.
@@ -49,8 +49,8 @@ Semua endpoint di bawah Basic Auth (kecuali redirect/QR).
 |---|---|---|
 | GET | `/api/links` | Daftar link |
 | GET | `/api/stats?range=7d\|30d&code=ALL` | Statistik scan |
-| POST | `/api/create` | Buat link `{short_code, category, target_url, wa_phone, wa_text}` — `short_code` kosong = otomatis, `target_url` kosong = booking |
-| POST | `/api/update` | Ganti target `{id, target_url}` |
+| POST | `/api/create` | Buat link `{short_code, category, target_url, wa_phone, wa_text, store_name}` — `short_code` kosong = otomatis, `target_url` kosong = booking |
+| POST | `/api/update` | Ganti target `{id, target_url, store_name}` — `store_name` opsional |
 | POST | `/api/reset-stats` | Reset scan `{id}` |
 | POST | `/api/delete` | Hapus link `{id}` |
 | POST | `/api/avatar` | Foto profil bio `{id, image}` (JPEG data URL, kosong = hapus) |
