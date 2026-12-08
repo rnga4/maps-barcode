@@ -714,6 +714,7 @@
 		];
 
 		let allLinks = [];
+		let publicBaseUrl = window.location.origin;
 		let activeQrCode = '';
 		let savedLogoImg = null;
 		let savedLogoDataUrl = '';
@@ -1361,7 +1362,7 @@
 		function openQrModal(code, presetOpts) {
 			activeQrCode = code;
 			document.getElementById('qrModalTitle').innerText = `/r/${code}`;
-			document.getElementById('qrModalUrl').innerText = `${window.location.origin}/r/${code}`;
+			document.getElementById('qrModalUrl').innerText = `${publicBaseUrl}/r/${code}`;
 			if (presetOpts) {
 				if (presetOpts.fg) document.getElementById('modal_fg').value = presetOpts.fg;
 				if (presetOpts.fg2) document.getElementById('modal_fg2').value = presetOpts.fg2;
@@ -1387,7 +1388,7 @@
 		function drawModalQR() {
 			if (!activeQrCode) return;
 			const canvas = document.getElementById('qrCanvas');
-			const urlText = `${window.location.origin}/r/${activeQrCode}`;
+			const urlText = `${publicBaseUrl}/r/${activeQrCode}`;
 			renderQrToCanvas(canvas, urlText, getCurrentModalQrOptions());
 		}
 
@@ -1407,7 +1408,7 @@
 
 		function downloadModalSVG() {
 			const opts = getCurrentModalQrOptions();
-			const svg = buildQrSVG(`${window.location.origin}/r/${activeQrCode}`, opts);
+			const svg = buildQrSVG(`${publicBaseUrl}/r/${activeQrCode}`, opts);
 			if (!svg) {
 				downloadServerHD();
 				return;
@@ -1422,7 +1423,7 @@
 		}
 
 		async function copyShortUrl(code) {
-			const full = `${window.location.origin}/r/${code}`;
+			const full = `${publicBaseUrl}/r/${code}`;
 			try {
 				await navigator.clipboard.writeText(full);
 				alert('Tautan disalin: ' + full);
@@ -1739,10 +1740,20 @@
 			loadStats();
 		}
 
+		async function loadConfig() {
+			try {
+				const res = await fetch('/api/config');
+				if (!res.ok) return;
+				const data = await res.json();
+				if (data.base_url) publicBaseUrl = data.base_url.replace(/\/+$/, '');
+			} catch (_) {}
+		}
+
 		renderPresetBars();
 		resetBioRows();
 		loadSavedLogoFromStorage();
 		toggleFields();
+		loadConfig();
 		loadLinks();
 		loadStats();
 	</script>

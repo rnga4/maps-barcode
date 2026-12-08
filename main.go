@@ -122,6 +122,10 @@ func parseBioItems(raw string) []BioItem {
 }
 
 func buildPublicBaseURL(r *http.Request) string {
+	if base := strings.TrimRight(strings.TrimSpace(os.Getenv("PUBLIC_BASE_URL")), "/"); base != "" {
+		return base
+	}
+
 	scheme := "http"
 	if proto := r.Header.Get("X-Forwarded-Proto"); proto != "" {
 		scheme = strings.Split(proto, ",")[0]
@@ -325,6 +329,7 @@ func main() {
 	http.HandleFunc("/api/reset-stats", basicAuth(handleResetStats))
 	http.HandleFunc("/api/export.csv", basicAuth(handleExportCSV))
 	http.HandleFunc("/api/avatar", basicAuth(handleSetAvatar))
+	http.HandleFunc("/api/config", basicAuth(handleConfig))
 
 	// Public redirect, bio page, QR, and favicon routes
 	http.HandleFunc("/favicon.ico", func(w http.ResponseWriter, r *http.Request) {
@@ -544,6 +549,11 @@ func handleRedirect(w http.ResponseWriter, r *http.Request) {
 	}
 
 	http.Redirect(w, r, normalizeURL(targetURL), http.StatusFound)
+}
+
+func handleConfig(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]string{"base_url": buildPublicBaseURL(r)})
 }
 
 func handleAvatar(w http.ResponseWriter, r *http.Request) {

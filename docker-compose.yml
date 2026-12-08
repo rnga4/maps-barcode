@@ -10,6 +10,7 @@ services:
       - ./data:/app/data
     environment:
       - DB_PATH=/app/data/database.db
+      - PUBLIC_BASE_URL=${PUBLIC_BASE_URL:-}
       - AUTH_USER=${AUTH_USER:-}
       - AUTH_PASS=${AUTH_PASS:-}
     healthcheck:

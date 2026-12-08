@@ -36,6 +36,7 @@ CGO_ENABLED=1 go build -o maps-barcode .
 | Env | Default | Keterangan |
 |---|---|---|
 | `DB_PATH` | `./data/database.db` | Lokasi SQLite (WAL otomatis) |
+| `PUBLIC_BASE_URL` | kosong | Alamat publik untuk isi QR & link, mis. `https://qr.umkmlocal.store`. Kosong = ikut host request |
 | `AUTH_USER` | kosong | Kosong = dashboard terbuka tanpa login |
 | `AUTH_PASS` | kosong | Pasang keduanya untuk mengaktifkan Basic Auth |
 
@@ -52,6 +53,7 @@ Semua endpoint di bawah Basic Auth (kecuali redirect/QR).
 | POST | `/api/reset-stats` | Reset scan `{id}` |
 | POST | `/api/delete` | Hapus link `{id}` |
 | POST | `/api/avatar` | Foto profil bio `{id, image}` (JPEG data URL, kosong = hapus) |
+| GET | `/api/config` | Alamat publik (`base_url`) untuk isi QR di dashboard |
 | GET | `/api/export.csv` | Export CSV |
 | GET | `/r/<kode>` | Redirect / halaman bio (publik) |
 | GET | `/r/<kode>?preview=1` | Halaman bio tanpa mencatat scan (untuk preview) |
@@ -63,6 +65,7 @@ Skema SQLite dibuat dan dimigrasi otomatis saat start.
 ## Catatan
 
 - `data/` dan `.env` tidak masuk git — backup sendiri file `database.db` (plus `-wal`/`-shm` saat app berhenti).
+- Backup otomatis: `./backup.sh` (cron 03:15, simpan 14 hari di `~/Documents/maps-barcode-backup`, ikut ter-sync ke Google Drive oleh `rclone-sync`).
 - QR bergaya digambar di browser (butuh CDN `qrcode-generator`); tombol "PNG Polos HD" tetap jalan tanpa internet.
 - Logo QR disimpan di `localStorage` browser, tidak dibagikan antar perangkat.
 - Hitungan scan naik sebelum redirect, jadi preview bot (WhatsApp/Telegram) ikut terhitung.
