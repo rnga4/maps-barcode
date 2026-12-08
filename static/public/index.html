@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+	<meta name="theme-color" content="#f9fbfd">
+	<meta name="description" content="Pengumuman resmi UMKM Dynamic QR Manager.">
+	<title>Pengumuman — UMKM Dynamic QR</title>
+	<style>
+		:root {
+			--card: #ffffff;
+			--text: #0f172a;
+			--muted: #64748b;
+			--line: #e6ebf2;
+			--accent: #2563eb;
+			--accent-2: #0ea5e9;
+			--shadow: 0 24px 60px -24px rgba(15, 23, 42, 0.28);
+		}
+		* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+		body {
+			margin: 0;
+			min-height: 100dvh;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			padding: max(20px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom));
+			background:
+				radial-gradient(120% 80% at 50% -10%, #ffffff 0%, rgba(255,255,255,0) 55%),
+				linear-gradient(180deg, #f9fbfd 0%, #eef3f9 100%);
+			color: var(--text);
+			font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+			-webkit-font-smoothing: antialiased;
+		}
+		.card {
+			width: 100%;
+			max-width: 460px;
+			background: var(--card);
+			border: 1px solid rgba(226, 232, 240, 0.9);
+			border-radius: 26px;
+			padding: 30px 22px 22px;
+			box-shadow: var(--shadow);
+			animation: rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+		}
+		.badge {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			padding: 5px 12px;
+			border-radius: 99px;
+			background: linear-gradient(140deg, var(--accent), var(--accent-2));
+			color: #fff;
+			font-size: 11.5px;
+			font-weight: 700;
+			letter-spacing: 0.03em;
+			text-transform: uppercase;
+		}
+		h1 { font-size: 23px; line-height: 1.25; margin: 14px 0 10px; overflow-wrap: anywhere; }
+		p { margin: 0 0 12px; color: var(--muted); font-size: 14.5px; line-height: 1.65; }
+		p.body-text { color: var(--text); }
+		ul { margin: 0 0 12px; padding-left: 20px; color: var(--text); font-size: 14px; line-height: 1.7; }
+		li { margin-bottom: 4px; }
+		.divider { height: 1px; background: var(--line); margin: 20px 0 14px; }
+		.foot { font-size: 11.5px; color: #94a3b8; text-align: center; }
+		@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+		@media (prefers-color-scheme: dark) {
+			:root { --card: #111a2c; --text: #e6edf7; --muted: #94a3b8; --line: #22304a; --shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.7); }
+			body { background: radial-gradient(120% 80% at 50% -10%, #16233a 0%, rgba(0, 0, 0, 0) 55%), linear-gradient(180deg, #0b1220 0%, #0a0f19 100%); }
+			.card { border-color: #1c2942; }
+			.foot { color: #64748b; }
+		}
+		@media (prefers-reduced-motion: reduce) {
+			* { animation: none !important; transition: none !important; }
+		}
+	</style>
+</head>
+<body>
+	<!--
+		Halaman publik: ubah teks di bawah ini saja.
+		File ini statis; setelah diubah, jalankan `docker compose up -d --build`.
+	-->
+	<main class="card">
+		<span class="badge">Pengumuman</span>
+		<h1>Halaman ini sedang disiapkan</h1>
+		<p class="body-text">
+			Terima kasih sudah mampir. Kami sedang menyiapkan informasi terbaru
+			di halaman ini.
+		</p>
+		<p>
+			Silakan kembali lagi dalam waktu dekat untuk melihat kabar selengkapnya.
+		</p>
+		<div class="divider"></div>
+		<div class="foot">UMKM Dynamic QR Manager</div>
+	</main>
+</body>
+</html>

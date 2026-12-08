@@ -23,6 +23,8 @@ docker compose up -d --build
 
 Dashboard: `http://localhost:8104/admin` — redirect publik: `/r/<kode>`, QR polos: `/qr/<kode>?size=1024`.
 
+Halaman publik `/` adalah pengumuman statis di `static/public/index.html`, terpisah dari dashboard (`static/index.html`). Ubah teks di file itu, lalu rebuild.
+
 Tanpa Docker:
 
 ```bash

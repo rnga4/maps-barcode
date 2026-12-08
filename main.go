@@ -365,12 +365,14 @@ func main() {
 	http.HandleFunc("/admin/", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/admin", http.StatusFound)
 	})
+	// Public announcement page; dashboard is only at /admin.
 	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/" {
-			http.Redirect(w, r, "/admin", http.StatusFound)
+		if r.URL.Path != "/" {
+			http.NotFound(w, r)
 			return
 		}
-		http.NotFound(w, r)
+		w.Header().Set("Cache-Control", "no-cache")
+		http.ServeFile(w, r, "./static/public/index.html")
 	})
 	http.HandleFunc("/api/links", basicAuth(handleListLinks))
 	http.HandleFunc("/api/stats", basicAuth(handleStats))
