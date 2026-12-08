@@ -70,6 +70,12 @@
 			margin: 0 0 34px;
 			max-width: 46ch;
 		}
+		.hero {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) auto;
+			gap: 36px;
+			align-items: center;
+		}
 		.cta { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 		.btn {
 			display: inline-flex;
@@ -88,9 +94,28 @@
 		.btn:active { transform: scale(.98); }
 		.btn-primary { background: var(--ink); color: #fff; }
 		.btn-primary:hover { background: #1d2a3f; }
-		.btn-ghost { background: #fff; color: var(--ink); border-color: var(--line); }
-		.btn-ghost:hover { border-color: #c8d1dc; }
 		.btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+		.demo-qr {
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			gap: 8px;
+			padding: 10px;
+			border: 1px solid var(--line);
+			border-radius: 12px;
+			background: #fff;
+			color: var(--muted);
+			font-size: 11px;
+			font-weight: 600;
+			letter-spacing: 0.02em;
+			text-decoration: none;
+			touch-action: manipulation;
+			transition: border-color .15s ease, transform .12s ease;
+		}
+		.demo-qr img { display: block; width: 108px; height: 108px; }
+		.demo-qr:hover { border-color: #c8d1dc; }
+		.demo-qr:active { transform: scale(.98); }
+		.demo-qr:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 		.points {
 			display: grid;
 			grid-template-columns: repeat(3, 1fr);
@@ -129,6 +154,16 @@
 		.foot a:hover { border-color: currentColor; }
 		@media (max-width: 620px) {
 			.top { font-size: 12px; }
+			.hero { grid-template-columns: 1fr; gap: 24px; }
+			.demo-qr {
+				flex-direction: row;
+				align-self: flex-start;
+				padding: 8px 16px 8px 8px;
+				gap: 12px;
+				font-size: 12.5px;
+				color: var(--ink);
+			}
+			.demo-qr img { width: 64px; height: 64px; }
 			h1 { letter-spacing: -0.02em; }
 			.lead { margin-bottom: 28px; }
 			.cta .btn { flex: 1 1 100%; height: 50px; font-size: 15px; }
@@ -152,15 +187,22 @@
 			<div class="tagline">Jasa QR &amp; bio link</div>
 		</div>
 
-		<p class="kicker">Untuk UMKM dan lapak online</p>
-		<h1>Cetak QR sekali, isinya bisa diganti kapan saja.</h1>
-		<p class="lead">
-			Satu QR untuk WhatsApp, Google Maps, katalog, atau halaman bio.
-			Ganti tujuannya dari dashboard — QR di meja dan banner tetap sama.
-		</p>
-		<div class="cta">
-			<a class="btn btn-primary" href="https://wa.me/6282217739814?text=Halo%2C%20saya%20mau%20tanya%20soal%20QR%20dinamis%20untuk%20usaha%20saya." rel="noopener noreferrer">Tanya via WhatsApp</a>
-			<a class="btn btn-ghost" href="/r/barber-shop">Lihat demo</a>
+		<div class="hero">
+			<div>
+				<p class="kicker">Untuk UMKM dan lapak online</p>
+				<h1>Cetak QR sekali, isinya bisa diganti kapan saja.</h1>
+				<p class="lead">
+					Satu QR untuk WhatsApp, Google Maps, katalog, atau halaman bio.
+					Ganti tujuannya dari dashboard — QR di meja dan banner tetap sama.
+				</p>
+				<div class="cta">
+					<a class="btn btn-primary" href="https://wa.me/6282217739814?text=Halo%2C%20saya%20mau%20tanya%20soal%20QR%20dinamis%20untuk%20usaha%20saya." rel="noopener noreferrer">Tanya via WhatsApp</a>
+				</div>
+			</div>
+			<a class="demo-qr" href="/r/barber-shop" aria-label="Buka halaman demo">
+				<img src="/qr/barber-shop?size=512" width="108" height="108" alt="QR code halaman demo">
+				<span>Scan demo</span>
+			</a>
 		</div>
 
 		<div class="points">
