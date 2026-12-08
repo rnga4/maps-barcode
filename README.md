@@ -20,7 +20,7 @@ cp .env.example .env    # isi AUTH_USER / AUTH_PASS
 docker compose up -d --build
 ```
 
-Dashboard: `http://localhost:8104` — redirect publik: `/r/<kode>`, QR polos: `/qr/<kode>?size=1024`.
+Dashboard: `http://localhost:8104/admin` — redirect publik: `/r/<kode>`, QR polos: `/qr/<kode>?size=1024`.
 
 Tanpa Docker:
 

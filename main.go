@@ -339,14 +339,20 @@ func main() {
 		log.Fatalf("ensureSchema error: %v", err)
 	}
 
-	// Protected dashboard & management API routes
-	http.HandleFunc("/", basicAuth(func(w http.ResponseWriter, r *http.Request) {
+	// Dashboard lives at /admin so Cloudflare Access can protect it by path.
+	http.HandleFunc("/admin", basicAuth(func(w http.ResponseWriter, r *http.Request) {
+		http.ServeFile(w, r, "./static/index.html")
+	}))
+	http.HandleFunc("/admin/", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/admin", http.StatusFound)
+	})
+	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/" {
-			http.ServeFile(w, r, "./static/index.html")
+			http.Redirect(w, r, "/admin", http.StatusFound)
 			return
 		}
 		http.NotFound(w, r)
-	}))
+	})
 	http.HandleFunc("/api/links", basicAuth(handleListLinks))
 	http.HandleFunc("/api/stats", basicAuth(handleStats))
 	http.HandleFunc("/api/create", basicAuth(handleCreateLink))
