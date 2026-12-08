@@ -1,0 +1,20 @@
+services:
+  maps-barcode:
+    build: .
+    container_name: maps-barcode-app
+    restart: unless-stopped
+    network_mode: "bridge"
+    ports:
+      - "8104:8080"
+    volumes:
+      - ./data:/app/data
+    environment:
+      - DB_PATH=/app/data/database.db
+      - AUTH_USER=${AUTH_USER:-}
+      - AUTH_PASS=${AUTH_PASS:-}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/favicon.ico >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

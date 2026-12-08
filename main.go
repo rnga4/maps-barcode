@@ -1,0 +1,748 @@
+package main
+
+import (
+	"crypto/subtle"
+	"database/sql"
+	"encoding/base64"
+	"encoding/csv"
+	"encoding/json"
+	"fmt"
+	"html/template"
+	"log"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"strings"
+	"sync"
+	"time"
+
+	_ "github.com/mattn/go-sqlite3"
+	"github.com/skip2/go-qrcode"
+)
+
+var db *sql.DB
+
+type Link struct {
+	ID          int    `json:"id"`
+	ShortCode   string `json:"short_code"`
+	Category    string `json:"category"`
+	TargetURL   string `json:"target_url"`
+	ClickCount  int    `json:"click_count"`
+	LastDevice  string `json:"last_device"`
+	LastScanned string `json:"last_scanned"`
+	CreatedAt   string `json:"created_at"`
+}
+
+type BioItem struct {
+	Label string `json:"label"`
+	URL   string `json:"url"`
+}
+
+type DailyStat struct {
+	Date  string `json:"date"`
+	Count int    `json:"count"`
+}
+
+type DeviceStat struct {
+	Device string `json:"device"`
+	Count  int    `json:"count"`
+}
+
+type authFailEntry struct {
+	fails     int
+	blockedAt time.Time
+}
+
+var (
+	authMu      sync.Mutex
+	authFailures = make(map[string]*authFailEntry)
+)
+
+func normalizeURL(raw string) string {
+	u := strings.TrimSpace(raw)
+	if u == "" {
+		return ""
+	}
+	lower := strings.ToLower(u)
+	if strings.HasPrefix(lower, "http://") || strings.HasPrefix(lower, "https://") ||
+		strings.HasPrefix(lower, "mailto:") || strings.HasPrefix(lower, "tel:") {
+		return u
+	}
+	return "https://" + u
+}
+
+func parseBioItems(raw string) []BioItem {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return nil
+	}
+
+	var jsonItems []BioItem
+	if strings.HasPrefix(trimmed, "[") && json.Unmarshal([]byte(trimmed), &jsonItems) == nil {
+		out := make([]BioItem, 0, len(jsonItems))
+		for _, it := range jsonItems {
+			u := normalizeURL(it.URL)
+			if u != "" {
+				lbl := strings.TrimSpace(it.Label)
+				if lbl == "" {
+					lbl = u
+				}
+				out = append(out, BioItem{Label: lbl, URL: u})
+			}
+		}
+		return out
+	}
+
+	lines := strings.Split(trimmed, "\n")
+	out := make([]BioItem, 0, len(lines))
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		parts := strings.SplitN(line, "|", 2)
+		if len(parts) == 2 {
+			lbl := strings.TrimSpace(parts[0])
+			u := normalizeURL(parts[1])
+			if u != "" {
+				if lbl == "" {
+					lbl = u
+				}
+				out = append(out, BioItem{Label: lbl, URL: u})
+			}
+		} else {
+			u := normalizeURL(line)
+			if u != "" {
+				out = append(out, BioItem{Label: u, URL: u})
+			}
+		}
+	}
+	return out
+}
+
+func buildPublicBaseURL(r *http.Request) string {
+	scheme := "http"
+	if proto := r.Header.Get("X-Forwarded-Proto"); proto != "" {
+		scheme = strings.Split(proto, ",")[0]
+	} else if r.TLS != nil {
+		scheme = "https"
+	}
+
+	host := r.Host
+	if fwdHost := r.Header.Get("X-Forwarded-Host"); fwdHost != "" {
+		host = strings.Split(fwdHost, ",")[0]
+	}
+	return fmt.Sprintf("%s://%s", strings.TrimSpace(scheme), strings.TrimSpace(host))
+}
+
+func clientIP(r *http.Request) string {
+	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
+		parts := strings.Split(xff, ",")
+		if ip := strings.TrimSpace(parts[0]); ip != "" {
+			return ip
+		}
+	}
+	if xri := strings.TrimSpace(r.Header.Get("X-Real-IP")); xri != "" {
+		return xri
+	}
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err == nil && host != "" {
+		return host
+	}
+	return r.RemoteAddr
+}
+
+func basicAuth(next http.HandlerFunc) http.HandlerFunc {
+	user := strings.TrimSpace(os.Getenv("AUTH_USER"))
+	pass := os.Getenv("AUTH_PASS")
+
+	return func(w http.ResponseWriter, r *http.Request) {
+		if user == "" || pass == "" {
+			next(w, r)
+			return
+		}
+
+		ip := clientIP(r)
+		now := time.Now()
+
+		authMu.Lock()
+		entry := authFailures[ip]
+		if entry != nil && !entry.blockedAt.IsZero() {
+			if now.Sub(entry.blockedAt) < 5*time.Minute {
+				authMu.Unlock()
+				http.Error(w, "Terlalu banyak percobaan login gagal. Coba lagi beberapa menit.", http.StatusTooManyRequests)
+				return
+			}
+			delete(authFailures, ip)
+			entry = nil
+		}
+		authMu.Unlock()
+
+		reqUser, reqPass, ok := r.BasicAuth()
+		userMatch := ok && subtle.ConstantTimeCompare([]byte(reqUser), []byte(user)) == 1
+		passMatch := ok && subtle.ConstantTimeCompare([]byte(reqPass), []byte(pass)) == 1
+
+		if !userMatch || !passMatch {
+			authMu.Lock()
+			if entry == nil {
+				entry = &authFailEntry{}
+				authFailures[ip] = entry
+			}
+			entry.fails++
+			if entry.fails >= 8 {
+				entry.blockedAt = now
+				log.Printf("auth rate limit triggered for IP %s after %d failed attempts", ip, entry.fails)
+			}
+			authMu.Unlock()
+
+			w.Header().Set("WWW-Authenticate", `Basic realm="UMKM Dynamic QR Manager"`)
+			http.Error(w, "Unauthorized", http.StatusUnauthorized)
+			return
+		}
+
+		authMu.Lock()
+		delete(authFailures, ip)
+		authMu.Unlock()
+
+		next(w, r)
+	}
+}
+
+func ensureSchema(db *sql.DB) error {
+	_, err := db.Exec(`CREATE TABLE IF NOT EXISTS links (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		short_code TEXT UNIQUE NOT NULL,
+		category TEXT DEFAULT 'General',
+		target_url TEXT NOT NULL,
+		click_count INTEGER DEFAULT 0,
+		last_device TEXT DEFAULT '-',
+		last_scanned TEXT DEFAULT '-',
+		created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+	);`)
+	if err != nil {
+		return err
+	}
+
+	_, err = db.Exec(`CREATE TABLE IF NOT EXISTS scan_logs (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		link_id INTEGER NOT NULL,
+		short_code TEXT NOT NULL,
+		device TEXT DEFAULT 'Other',
+		scan_date TEXT NOT NULL,
+		scanned_at DATETIME DEFAULT CURRENT_TIMESTAMP
+	);`)
+	if err != nil {
+		return err
+	}
+
+	_, _ = db.Exec(`CREATE INDEX IF NOT EXISTS idx_scan_logs_date ON scan_logs(scan_date);`)
+	_, _ = db.Exec(`CREATE INDEX IF NOT EXISTS idx_scan_logs_code ON scan_logs(short_code);`)
+
+	rows, err := db.Query(`PRAGMA table_info(links)`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+
+	existing := make(map[string]bool)
+	for rows.Next() {
+		var cid int
+		var name, colType string
+		var notNull int
+		var dflt sql.NullString
+		var pk int
+		if err := rows.Scan(&cid, &name, &colType, &notNull, &dflt, &pk); err == nil {
+			existing[strings.ToLower(name)] = true
+		}
+	}
+
+	migrations := []struct {
+		col string
+		sql string
+	}{
+		{"category", `ALTER TABLE links ADD COLUMN category TEXT DEFAULT 'General'`},
+		{"click_count", `ALTER TABLE links ADD COLUMN click_count INTEGER DEFAULT 0`},
+		{"last_device", `ALTER TABLE links ADD COLUMN last_device TEXT DEFAULT '-'`},
+		{"last_scanned", `ALTER TABLE links ADD COLUMN last_scanned TEXT DEFAULT '-'`},
+	}
+
+	for _, m := range migrations {
+		if !existing[m.col] {
+			log.Printf("migrating SQLite schema: adding column %s", m.col)
+			if _, err := db.Exec(m.sql); err != nil {
+				return fmt.Errorf("migration %s failed: %w", m.col, err)
+			}
+		}
+	}
+
+	return nil
+}
+
+func main() {
+	dbPath := os.Getenv("DB_PATH")
+	if dbPath == "" {
+		dbPath = "./data/database.db"
+	}
+
+	_ = os.MkdirAll("./data", 0755)
+	_ = os.MkdirAll("./static", 0755)
+
+	dsn := dbPath
+	if !strings.Contains(dsn, "?") {
+		dsn += "?_busy_timeout=5000&_journal_mode=WAL"
+	}
+
+	var err error
+	db, err = sql.Open("sqlite3", dsn)
+	if err != nil {
+		log.Fatalf("sql.Open error: %v", err)
+	}
+	defer db.Close()
+
+	if err := db.Ping(); err != nil {
+		log.Fatalf("db.Ping error: %v", err)
+	}
+
+	if err := ensureSchema(db); err != nil {
+		log.Fatalf("ensureSchema error: %v", err)
+	}
+
+	// Protected dashboard & management API routes
+	http.HandleFunc("/", basicAuth(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/" {
+			http.ServeFile(w, r, "./static/index.html")
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	http.HandleFunc("/api/links", basicAuth(handleListLinks))
+	http.HandleFunc("/api/stats", basicAuth(handleStats))
+	http.HandleFunc("/api/create", basicAuth(handleCreateLink))
+	http.HandleFunc("/api/update", basicAuth(handleUpdateLink))
+	http.HandleFunc("/api/delete", basicAuth(handleDeleteLink))
+	http.HandleFunc("/api/reset-stats", basicAuth(handleResetStats))
+	http.HandleFunc("/api/export.csv", basicAuth(handleExportCSV))
+
+	// Public redirect, bio page, QR, and favicon routes
+	http.HandleFunc("/favicon.ico", func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	})
+	http.HandleFunc("/r/", handleRedirect)
+	http.HandleFunc("/qr/", handleDownloadQR)
+
+	port := ":8080"
+	log.Printf("UMKM Dynamic QR Manager running on port %s...", port)
+	log.Fatal(http.ListenAndServe(port, nil))
+}
+
+func detectDevice(ua string) string {
+	ua = strings.ToLower(ua)
+	switch {
+	case strings.Contains(ua, "android"):
+		return "Android"
+	case strings.Contains(ua, "iphone"), strings.Contains(ua, "ipad"):
+		return "iOS"
+	case strings.Contains(ua, "windows"), strings.Contains(ua, "macintosh"), strings.Contains(ua, "linux"):
+		return "Desktop"
+	default:
+		return "Other"
+	}
+}
+
+var bioTmpl = template.Must(template.New("bio").Parse(`<!DOCTYPE html>
+<html lang="id">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>{{.ShortCode}} — Tautan UMKM</title>
+	<style>
+		* { box-sizing: border-box; }
+		body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f1f5f9; color: #0f172a; margin: 0; padding: 28px 16px; }
+		.wrap { max-width: 440px; margin: 0 auto; background: #fff; border-radius: 16px; padding: 24px 20px; box-shadow: 0 4px 16px rgba(15,23,42,0.08); text-align: center; }
+		h1 { font-size: 20px; margin: 0 0 6px; }
+		p.sub { font-size: 13px; color: #64748b; margin: 0 0 20px; }
+		.btns { display: flex; flex-direction: column; gap: 10px; }
+		a.btn { display: block; padding: 13px 16px; border-radius: 10px; background: #2563eb; color: #fff; text-decoration: none; font-weight: 600; font-size: 14px; transition: background 0.15s ease; }
+		a.btn:hover { background: #1d4ed8; }
+		.foot { margin-top: 20px; font-size: 11px; color: #94a3b8; }
+	</style>
+</head>
+<body>
+	<div class="wrap">
+		<h1>{{.ShortCode}}</h1>
+		<p class="sub">Pilih tautan tujuan di bawah ini</p>
+		<div class="btns">
+			{{range .Items}}
+			<a class="btn" href="{{.URL}}" rel="noopener noreferrer">{{.Label}}</a>
+			{{end}}
+		</div>
+		<div class="foot">Powered by UMKM Dynamic QR Manager</div>
+	</div>
+</body>
+</html>`))
+
+func handleRedirect(w http.ResponseWriter, r *http.Request) {
+	code := strings.TrimPrefix(r.URL.Path, "/r/")
+	if code == "" {
+		http.NotFound(w, r)
+		return
+	}
+
+	var linkID int
+	var category, targetURL string
+	err := db.QueryRow("SELECT id, category, target_url FROM links WHERE short_code = ?", code).Scan(&linkID, &category, &targetURL)
+	if err != nil {
+		http.Error(w, "Link tidak ditemukan atau sudah dihapus", http.StatusNotFound)
+		return
+	}
+
+	device := detectDevice(r.UserAgent())
+	nowTime := time.Now()
+	nowStr := nowTime.Format("2006-01-02 15:04")
+	scanDate := nowTime.Format("2006-01-02")
+
+	if _, err := db.Exec(
+		"UPDATE links SET click_count = click_count + 1, last_device = ?, last_scanned = ? WHERE id = ?",
+		device, nowStr, linkID,
+	); err != nil {
+		log.Printf("gagal update statistik %s: %v", code, err)
+	}
+
+	if _, err := db.Exec(
+		"INSERT INTO scan_logs (link_id, short_code, device, scan_date) VALUES (?, ?, ?, ?)",
+		linkID, code, device, scanDate,
+	); err != nil {
+		log.Printf("gagal insert scan_log %s: %v", code, err)
+	}
+
+	if strings.EqualFold(category, "Bio") {
+		items := parseBioItems(targetURL)
+		if len(items) > 0 {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_ = bioTmpl.Execute(w, struct {
+				ShortCode string
+				Items     []BioItem
+			}{
+				ShortCode: code,
+				Items:     items,
+			})
+			return
+		}
+	}
+
+	http.Redirect(w, r, normalizeURL(targetURL), http.StatusFound)
+}
+
+func handleDownloadQR(w http.ResponseWriter, r *http.Request) {
+	code := strings.TrimPrefix(r.URL.Path, "/qr/")
+	if code == "" {
+		http.NotFound(w, r)
+		return
+	}
+
+	size := 1024
+	if r.URL.Query().Get("size") == "512" {
+		size = 512
+	}
+
+	redirectURL := fmt.Sprintf("%s/r/%s", buildPublicBaseURL(r), code)
+
+	png, err := qrcode.Encode(redirectURL, qrcode.High, size)
+	if err != nil {
+		http.Error(w, "Gagal membuat QR", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "image/png")
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="QR-%s-%dpx.png"`, code, size))
+	_, _ = w.Write(png)
+}
+
+func handleListLinks(w http.ResponseWriter, r *http.Request) {
+	rows, err := db.Query(`SELECT id, short_code, category, target_url, click_count, last_device, last_scanned, created_at FROM links ORDER BY id DESC`)
+	if err != nil {
+		log.Printf("handleListLinks query error: %v", err)
+		http.Error(w, `{"error":"Gagal membaca data link"}`, http.StatusInternalServerError)
+		return
+	}
+	defer rows.Close()
+
+	links := make([]Link, 0)
+	for rows.Next() {
+		var l Link
+		if err := rows.Scan(&l.ID, &l.ShortCode, &l.Category, &l.TargetURL, &l.ClickCount, &l.LastDevice, &l.LastScanned, &l.CreatedAt); err != nil {
+			log.Printf("handleListLinks scan error: %v", err)
+			http.Error(w, `{"error":"Gagal memproses data link"}`, http.StatusInternalServerError)
+			return
+		}
+		links = append(links, l)
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("handleListLinks rows error: %v", err)
+		http.Error(w, `{"error":"Kesalahan iterasi data"}`, http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(links)
+}
+
+func handleStats(w http.ResponseWriter, r *http.Request) {
+	days := 7
+	if r.URL.Query().Get("range") == "30d" {
+		days = 30
+	}
+	codeFilter := strings.TrimSpace(r.URL.Query().Get("code"))
+
+	startDate := time.Now().AddDate(0, 0, -(days - 1)).Format("2006-01-02")
+
+	var rows *sql.Rows
+	var devRows *sql.Rows
+	var err error
+
+	if codeFilter != "" && codeFilter != "ALL" {
+		rows, err = db.Query(`SELECT scan_date, COUNT(*) FROM scan_logs WHERE scan_date >= ? AND short_code = ? GROUP BY scan_date ORDER BY scan_date ASC`, startDate, codeFilter)
+		if err == nil {
+			devRows, _ = db.Query(`SELECT device, COUNT(*) FROM scan_logs WHERE scan_date >= ? AND short_code = ? GROUP BY device ORDER BY COUNT(*) DESC`, startDate, codeFilter)
+		}
+	} else {
+		rows, err = db.Query(`SELECT scan_date, COUNT(*) FROM scan_logs WHERE scan_date >= ? GROUP BY scan_date ORDER BY scan_date ASC`, startDate)
+		if err == nil {
+			devRows, _ = db.Query(`SELECT device, COUNT(*) FROM scan_logs WHERE scan_date >= ? GROUP BY device ORDER BY COUNT(*) DESC`, startDate)
+		}
+	}
+
+	if err != nil {
+		log.Printf("handleStats daily error: %v", err)
+		http.Error(w, `{"error":"Gagal memuat statistik"}`, http.StatusInternalServerError)
+		return
+	}
+	defer rows.Close()
+	if devRows != nil {
+		defer devRows.Close()
+	}
+
+	countsByDate := make(map[string]int)
+	for rows.Next() {
+		var d string
+		var c int
+		if err := rows.Scan(&d, &c); err == nil {
+			countsByDate[d] = c
+		}
+	}
+
+	daily := make([]DailyStat, 0, days)
+	totalRange := 0
+	for i := days - 1; i >= 0; i-- {
+		d := time.Now().AddDate(0, 0, -i).Format("2006-01-02")
+		c := countsByDate[d]
+		totalRange += c
+		daily = append(daily, DailyStat{Date: d, Count: c})
+	}
+
+	devices := make([]DeviceStat, 0)
+	if devRows != nil {
+		for devRows.Next() {
+			var ds DeviceStat
+			if err := devRows.Scan(&ds.Device, &ds.Count); err == nil {
+				devices = append(devices, ds)
+			}
+		}
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"range":       fmt.Sprintf("%dd", days),
+		"code":        codeFilter,
+		"total_scans": totalRange,
+		"daily":       daily,
+		"devices":     devices,
+	})
+}
+
+func handleCreateLink(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	var req struct {
+		ShortCode string `json:"short_code"`
+		Category  string `json:"category"`
+		TargetURL string `json:"target_url"`
+		WaPhone   string `json:"wa_phone"`
+		WaText    string `json:"wa_text"`
+	}
+
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(`{"error":"Payload tidak valid"}`))
+		return
+	}
+
+	req.ShortCode = strings.TrimSpace(req.ShortCode)
+	if req.ShortCode == "" {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(`{"error":"Short code wajib diisi"}`))
+		return
+	}
+
+	if req.Category == "" {
+		req.Category = "General"
+	}
+
+	finalURL := strings.TrimSpace(req.TargetURL)
+	if req.Category == "WhatsApp" && req.WaPhone != "" {
+		phone := strings.TrimLeft(strings.TrimSpace(req.WaPhone), "+")
+		if strings.HasPrefix(phone, "0") {
+			phone = "62" + phone[1:]
+		}
+		finalURL = fmt.Sprintf("https://wa.me/%s?text=%s", phone, url.QueryEscape(req.WaText))
+	} else if !strings.EqualFold(req.Category, "Bio") {
+		finalURL = normalizeURL(finalURL)
+	}
+
+	if finalURL == "" {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(`{"error":"Target URL / konten wajib diisi"}`))
+		return
+	}
+
+	_, err := db.Exec("INSERT INTO links (short_code, category, target_url) VALUES (?, ?, ?)", req.ShortCode, req.Category, finalURL)
+	if err != nil {
+		log.Printf("handleCreateLink insert error (%s): %v", req.ShortCode, err)
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(`{"error":"Short code sudah dipakai atau input tidak valid"}`))
+		return
+	}
+
+	redirectURL := fmt.Sprintf("%s/r/%s", buildPublicBaseURL(r), req.ShortCode)
+
+	png, _ := qrcode.Encode(redirectURL, qrcode.Medium, 256)
+	qrBase64 := fmt.Sprintf("data:image/png;base64,%s", base64.StdEncoding.EncodeToString(png))
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]string{
+		"redirect_url": redirectURL,
+		"qr_code":      qrBase64,
+	})
+}
+
+func handleUpdateLink(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	var req struct {
+		ID        int    `json:"id"`
+		TargetURL string `json:"target_url"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.ID == 0 {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+
+	var category string
+	_ = db.QueryRow("SELECT category FROM links WHERE id = ?", req.ID).Scan(&category)
+
+	newURL := strings.TrimSpace(req.TargetURL)
+	if !strings.EqualFold(category, "Bio") {
+		newURL = normalizeURL(newURL)
+	}
+	if newURL == "" {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+
+	if _, err := db.Exec("UPDATE links SET target_url = ? WHERE id = ?", newURL, req.ID); err != nil {
+		log.Printf("handleUpdateLink error: %v", err)
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_, _ = w.Write([]byte(`{"status":"updated"}`))
+}
+
+func handleResetStats(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	var req struct {
+		ID int `json:"id"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.ID == 0 {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+
+	if _, err := db.Exec("UPDATE links SET click_count = 0, last_device = '-', last_scanned = '-' WHERE id = ?", req.ID); err != nil {
+		log.Printf("handleResetStats update error: %v", err)
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
+	_, _ = db.Exec("DELETE FROM scan_logs WHERE link_id = ?", req.ID)
+
+	w.Header().Set("Content-Type", "application/json")
+	_, _ = w.Write([]byte(`{"status":"reset"}`))
+}
+
+func handleDeleteLink(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	var req struct {
+		ID int `json:"id"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.ID == 0 {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+
+	_, _ = db.Exec("DELETE FROM scan_logs WHERE link_id = ?", req.ID)
+	if _, err := db.Exec("DELETE FROM links WHERE id = ?", req.ID); err != nil {
+		log.Printf("handleDeleteLink error: %v", err)
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_, _ = w.Write([]byte(`{"status":"deleted"}`))
+}
+
+func handleExportCSV(w http.ResponseWriter, r *http.Request) {
+	rows, err := db.Query(`SELECT id, short_code, category, target_url, click_count, last_device, last_scanned, created_at FROM links ORDER BY id DESC`)
+	if err != nil {
+		log.Printf("handleExportCSV error: %v", err)
+		http.Error(w, "Gagal mengekspor CSV", http.StatusInternalServerError)
+		return
+	}
+	defer rows.Close()
+
+	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	w.Header().Set("Content-Disposition", `attachment; filename="umkm-qr-links.csv"`)
+
+	cw := csv.NewWriter(w)
+	_ = cw.Write([]string{"id", "short_code", "category", "target_url", "click_count", "last_device", "last_scanned", "created_at"})
+
+	for rows.Next() {
+		var l Link
+		if err := rows.Scan(&l.ID, &l.ShortCode, &l.Category, &l.TargetURL, &l.ClickCount, &l.LastDevice, &l.LastScanned, &l.CreatedAt); err == nil {
+			_ = cw.Write([]string{
+				fmt.Sprintf("%d", l.ID),
+				l.ShortCode,
+				l.Category,
+				l.TargetURL,
+				fmt.Sprintf("%d", l.ClickCount),
+				l.LastDevice,
+				l.LastScanned,
+				l.CreatedAt,
+			})
+		}
+	}
+	cw.Flush()
+}

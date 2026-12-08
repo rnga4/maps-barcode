@@ -1,0 +1,6 @@
+# live data & secrets
+data/
+.env
+
+# build output
+maps-barcode

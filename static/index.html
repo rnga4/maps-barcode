@@ -1,0 +1,1668 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+	<title>UMKM Dynamic QR & Link Manager</title>
+	<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+	<style>
+		* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+		body {
+			font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+			max-width: 1140px;
+			margin: 22px auto;
+			padding: 0 16px 32px;
+			background: #f1f5f9;
+			color: #1e293b;
+		}
+		.header {
+			display: flex;
+			justify-content: space-between;
+			align-items: center;
+			margin-bottom: 16px;
+			flex-wrap: wrap;
+			gap: 10px;
+		}
+		.header h1 { font-size: 20px; margin: 0; color: #0f172a; line-height: 1.25; }
+		.header-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+		.server-pill {
+			font-size: 11.5px;
+			color: #475569;
+			background: #e2e8f0;
+			padding: 5px 10px;
+			border-radius: 99px;
+			font-weight: 600;
+		}
+		.grid {
+			display: grid;
+			grid-template-columns: 375px 1fr;
+			gap: 18px;
+			align-items: start;
+		}
+		.stack { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+		.card {
+			background: white;
+			padding: 18px;
+			border-radius: 12px;
+			box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+			min-width: 0;
+		}
+		h2 {
+			font-size: 15px;
+			margin: 0 0 12px 0;
+			border-bottom: 1px solid #e2e8f0;
+			padding-bottom: 9px;
+			display: flex;
+			justify-content: space-between;
+			align-items: center;
+			gap: 8px;
+			flex-wrap: wrap;
+		}
+		label { display: block; margin-top: 12px; font-weight: 600; font-size: 12.5px; color: #475569; }
+		input, select, textarea, button {
+			width: 100%;
+			padding: 10px 12px;
+			margin-top: 5px;
+			border: 1px solid #cbd5e1;
+			border-radius: 8px;
+			font-size: 14px;
+			background: #fff;
+		}
+		input[type="file"] { padding: 8px; font-size: 13px; }
+		input[type="color"] { padding: 4px; height: 42px; cursor: pointer; }
+		.row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+		.row-3 { display: grid; grid-template-columns: 1fr 1fr 64px; gap: 8px; align-items: end; }
+		button.primary {
+			background: #2563eb;
+			color: white;
+			border: none;
+			font-weight: 600;
+			cursor: pointer;
+			margin-top: 16px;
+			min-height: 44px;
+		}
+		button.primary:hover { background: #1d4ed8; }
+
+		.preset-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+		.preset-chip {
+			width: auto;
+			margin: 0;
+			padding: 5px 9px;
+			font-size: 11px;
+			font-weight: 600;
+			border-radius: 99px;
+			border: 1px solid #cbd5e1;
+			background: #f8fafc;
+			color: #334155;
+			cursor: pointer;
+			display: inline-flex;
+			align-items: center;
+			gap: 5px;
+		}
+		.preset-chip:hover { background: #e2e8f0; }
+		.preset-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+
+		.bio-rows { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+		.bio-item-box {
+			background: #f8fafc;
+			border: 1px solid #e2e8f0;
+			border-radius: 8px;
+			padding: 10px;
+		}
+		.bio-item-head {
+			display: flex;
+			justify-content: space-between;
+			align-items: center;
+			margin-bottom: 6px;
+			font-size: 11.5px;
+			font-weight: 600;
+			color: #475569;
+		}
+		.bio-item-actions { display: flex; gap: 4px; align-items: center; }
+		.bio-item-box input { margin-top: 4px; padding: 8px 10px; font-size: 13.5px; }
+		.btn-add-bio {
+			background: #eff6ff;
+			color: #1d4ed8;
+			border: 1px dashed #93c5fd;
+			font-weight: 600;
+			padding: 8px 10px;
+			margin-top: 8px;
+			cursor: pointer;
+			font-size: 13px;
+		}
+		.btn-add-bio:hover { background: #dbeafe; }
+		.btn-mini-bio {
+			width: auto;
+			margin: 0;
+			padding: 3px 7px;
+			font-size: 11px;
+			background: #e2e8f0;
+			color: #334155;
+			border: none;
+			border-radius: 5px;
+			cursor: pointer;
+			font-weight: 700;
+		}
+		.btn-remove-bio {
+			width: auto;
+			margin: 0;
+			padding: 3px 8px;
+			font-size: 11px;
+			background: #fee2e2;
+			color: #b91c1c;
+			border: none;
+			border-radius: 5px;
+			cursor: pointer;
+			font-weight: 600;
+		}
+
+		.badge { display: inline-block; padding: 3px 9px; border-radius: 99px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+		.badge-Maps { background: #dcfce7; color: #166534; }
+		.badge-WhatsApp { background: #d1fae5; color: #065f46; }
+		.badge-Katalog { background: #fef3c7; color: #92400e; }
+		.badge-Bio { background: #fae8ff; color: #86198f; }
+		.badge-General { background: #e0e7ff; color: #3730a3; }
+		.toolbar {
+			display: flex;
+			justify-content: space-between;
+			align-items: center;
+			gap: 10px;
+			margin-bottom: 12px;
+			flex-wrap: wrap;
+		}
+		.toolbar input { margin-top: 0; max-width: 250px; padding: 8px 12px; font-size: 13.5px; }
+		table { width: 100%; border-collapse: collapse; font-size: 13px; }
+		th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #e2e8f0; vertical-align: middle; }
+		th { background: #f8fafc; font-weight: 600; color: #475569; font-size: 12px; }
+		.url-cell { max-width: 215px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #64748b; }
+		.code-link { font-weight: 700; color: #2563eb; text-decoration: none; word-break: break-all; }
+		.actions { display: flex; gap: 5px; flex-wrap: wrap; }
+		.btn-sm {
+			padding: 6px 10px;
+			font-size: 11.5px;
+			border-radius: 6px;
+			border: none;
+			cursor: pointer;
+			text-decoration: none;
+			font-weight: 600;
+			width: auto;
+			margin: 0;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			min-height: 33px;
+		}
+		.btn-qr { background: #0f172a; color: white; }
+		.btn-svg { background: #1d4ed8; color: white; }
+		.btn-csv { background: #0f766e; color: white; }
+		.btn-copy { background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; }
+		.btn-edit { background: #e2e8f0; color: #334155; }
+		.btn-reset { background: #fef9c3; color: #854d0e; }
+		.btn-del { background: #fee2e2; color: #b91c1c; }
+
+		.btn-action-dd {
+			width: auto;
+			margin: 0;
+			padding: 6px 11px;
+			min-height: 33px;
+			font-size: 12px;
+			font-weight: 600;
+			border-radius: 7px;
+			border: 1px solid #cbd5e1;
+			background: #f8fafc;
+			color: #0f172a;
+			cursor: pointer;
+			display: inline-flex;
+			align-items: center;
+			gap: 5px;
+			white-space: nowrap;
+		}
+		.btn-action-dd:hover, .btn-action-dd.active {
+			background: #0f172a;
+			color: #ffffff;
+			border-color: #0f172a;
+		}
+
+		.floating-menu {
+			position: fixed;
+			min-width: 175px;
+			background: #ffffff;
+			border: 1px solid #e2e8f0;
+			border-radius: 10px;
+			box-shadow: 0 10px 25px rgba(15, 23, 42, 0.16);
+			padding: 5px;
+			z-index: 80;
+			display: none;
+			flex-direction: column;
+			gap: 2px;
+		}
+		.floating-menu.open { display: flex; }
+		.menu-item {
+			width: 100%;
+			margin: 0;
+			padding: 8px 11px;
+			border: none;
+			border-radius: 7px;
+			background: transparent;
+			color: #1e293b;
+			font-size: 12.5px;
+			font-weight: 600;
+			text-align: left;
+			cursor: pointer;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+		}
+		.menu-item:hover { background: #f1f5f9; }
+		.menu-item.warn { color: #92400e; }
+		.menu-item.warn:hover { background: #fef9c3; }
+		.menu-item.danger { color: #b91c1c; }
+		.menu-item.danger:hover { background: #fee2e2; }
+		.menu-sep { height: 1px; background: #f1f5f9; margin: 3px 0; }
+
+		.stats-controls { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+		.stats-controls select { width: auto; margin: 0; padding: 6px 10px; font-size: 12.5px; }
+		.chart-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+		.chart-wrap {
+			display: flex;
+			align-items: flex-end;
+			gap: 5px;
+			height: 118px;
+			padding: 12px 8px 6px;
+			background: #f8fafc;
+			border-radius: 8px;
+			border: 1px solid #e2e8f0;
+			min-width: 100%;
+		}
+		.chart-wrap.wide { min-width: 560px; }
+		.bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; min-width: 14px; }
+		.bar { width: 100%; background: #2563eb; border-radius: 4px 4px 0 0; min-height: 3px; transition: height 0.2s ease; }
+		.bar-val { font-size: 10px; color: #334155; font-weight: 600; margin-bottom: 2px; }
+		.bar-lbl { font-size: 9.5px; color: #64748b; margin-top: 4px; white-space: nowrap; }
+		.stats-meta { display: flex; justify-content: space-between; font-size: 12px; color: #475569; margin-top: 8px; flex-wrap: wrap; gap: 6px; }
+
+		.modal-backdrop {
+			position: fixed;
+			inset: 0;
+			background: rgba(15,23,42,0.6);
+			display: none;
+			align-items: center;
+			justify-content: center;
+			padding: 14px;
+			z-index: 50;
+		}
+		.modal-backdrop.open { display: flex; }
+		.modal-card {
+			background: white;
+			width: 100%;
+			max-width: 480px;
+			max-height: 92dvh;
+			overflow-y: auto;
+			border-radius: 12px;
+			padding: 18px;
+			box-shadow: 0 10px 25px rgba(0,0,0,0.22);
+		}
+		.qr-stage { text-align: center; background: #e2e8f0; padding: 14px; border-radius: 8px; border: 1px dashed #cbd5e1; margin: 12px 0; }
+		.qr-stage canvas { width: 100%; max-width: 230px; height: auto; margin: 0 auto; display: block; border-radius: 6px; }
+		.hint { font-size: 11px; color: #64748b; margin-top: 4px; }
+		.section-divider { margin-top: 14px; padding-top: 10px; border-top: 1px solid #f1f5f9; }
+
+		.cell-top .badge { display: none; }
+		@media (max-width: 860px) {
+			.grid { grid-template-columns: 1fr; }
+		}
+		@media (max-width: 680px) {
+			body { margin: 14px auto; padding: 0 12px 28px; }
+			.header h1 { font-size: 18px; }
+			.card { padding: 15px; }
+			input, select, textarea { font-size: 16px; }
+			.row-3 { grid-template-columns: 1fr 1fr 56px; }
+			.toolbar { flex-direction: column; align-items: stretch; }
+			.toolbar input { max-width: 100%; }
+			.cell-top .badge { display: inline-block; }
+			td.hide-mobile { display: none !important; }
+
+			table, thead, tbody, th, td, tr { display: block; width: 100%; }
+			thead { display: none; }
+			tbody tr {
+				border: 1px solid #e2e8f0;
+				border-radius: 10px;
+				padding: 12px;
+				margin-bottom: 10px;
+				background: #ffffff;
+			}
+			tbody tr:last-child { margin-bottom: 0; }
+			td {
+				border: none;
+				padding: 4px 0;
+				display: flex;
+				justify-content: space-between;
+				align-items: center;
+				gap: 10px;
+			}
+			td::before {
+				content: attr(data-label);
+				font-size: 11.5px;
+				font-weight: 600;
+				color: #64748b;
+				flex-shrink: 0;
+			}
+			td.cell-top {
+				padding-bottom: 8px;
+				margin-bottom: 6px;
+				border-bottom: 1px solid #f1f5f9;
+			}
+			td.cell-top::before { display: none; }
+			.url-cell { max-width: 68%; text-align: right; }
+			td.cell-actions {
+				margin-top: 6px;
+				padding-top: 8px;
+				border-top: 1px solid #f1f5f9;
+				display: flex;
+				justify-content: flex-end;
+			}
+			td.cell-actions::before { display: none; }
+			.btn-action-dd { width: auto; min-height: 34px; font-size: 12px; padding: 6px 12px; }
+			.modal-card .actions {
+				display: grid;
+				grid-template-columns: repeat(3, 1fr);
+			}
+		}
+	</style>
+</head>
+<body>
+	<div class="header">
+		<h1>UMKM Dynamic QR & Link Manager</h1>
+		<div class="header-right">
+			<a href="/api/export.csv" class="btn-sm btn-csv" style="padding:7px 11px;">Export CSV</a>
+			<span class="server-pill">Server: orion3</span>
+		</div>
+	</div>
+
+	<div class="grid">
+		<div class="card">
+			<h2>Buat Barcode Baru</h2>
+			<form id="createForm">
+				<label>Kategori Fungsi:</label>
+				<select id="category" onchange="toggleFields()">
+					<option value="Maps">Google Maps / Rating Toko</option>
+					<option value="WhatsApp">WhatsApp Order Otomatis</option>
+					<option value="Katalog">Katalog / Menu Digital</option>
+					<option value="Bio">Bio Link (Multi-Tombol)</option>
+					<option value="General">General URL / Sosmed</option>
+				</select>
+
+				<label>Short Code (Nama Path):</label>
+				<input type="text" id="short_code" placeholder="contoh: rating-toko" autocapitalize="none" autocorrect="off" oninput="sanitizeCodeInput(this)" required>
+				<div class="hint">Huruf kecil, angka, atau tanda hubung (-) tanpa spasi.</div>
+
+				<div id="urlGroup">
+					<label id="urlLabel">Target URL (Link Maps Review / Web):</label>
+					<input type="text" id="target_url" placeholder="https://g.page/r/... atau g.page/r/..." autocapitalize="none">
+				</div>
+
+				<div id="bioGroup" style="display:none;">
+					<label>Tombol-Tombol di Halaman Bio:</label>
+					<div id="bioRows" class="bio-rows"></div>
+					<button type="button" class="btn-add-bio" onclick="addBioRow('bioRows')">+ Tambah Tombol</button>
+					<div class="hint">Isi nama tombol dan link tujuannya. Gunakan panah untuk atur urutan.</div>
+				</div>
+
+				<div id="waGroup" style="display:none;">
+					<label>Nomor WhatsApp (Awali 08 atau 62):</label>
+					<input type="tel" id="wa_phone" placeholder="08123456789">
+					<label>Pesan Otomatis:</label>
+					<textarea id="wa_text" rows="2" placeholder="Halo kak, saya mau pesan..."></textarea>
+				</div>
+
+				<div class="section-divider">
+					<label style="margin-top:0;">Preset Tema Cepat:</label>
+					<div class="preset-bar" id="formPresetBar"></div>
+				</div>
+
+				<div class="row-2">
+					<div>
+						<label>Bentuk Modul QR:</label>
+						<select id="qr_style">
+							<option value="dots" selected>Dots (Titik Estetik)</option>
+							<option value="rounded">Rounded (Sudut Halus)</option>
+							<option value="pill">Pill (Bulat Tegas)</option>
+							<option value="square">Square (Klasik)</option>
+						</select>
+					</div>
+					<div>
+						<label>Bentuk Mata Sudut:</label>
+						<select id="qr_eye">
+							<option value="rounded" selected>Rounded Eye</option>
+							<option value="circle">Circle Eye</option>
+							<option value="square">Square Eye</option>
+						</select>
+					</div>
+				</div>
+
+				<div class="row-3">
+					<div>
+						<label>Warna Utama:</label>
+						<input type="color" id="qr_fg" value="#0f172a">
+					</div>
+					<div>
+						<label>Gradasi (Opsional):</label>
+						<input type="color" id="qr_fg2" value="#2563eb">
+					</div>
+					<div>
+						<label>Latar</label>
+						<input type="color" id="qr_bg" value="#ffffff">
+					</div>
+				</div>
+				<div style="margin-top:6px;">
+					<label style="margin-top:4px; display:flex; align-items:center; gap:7px; font-weight:500; cursor:pointer;">
+						<input type="checkbox" id="qr_gradient" checked style="width:auto; margin:0;">
+						Aktifkan gradasi 2 warna pada modul QR
+					</label>
+				</div>
+
+				<label>Logo Tengah QR (Opsional):</label>
+				<input type="file" id="qr_logo" accept="image/*">
+				<div class="hint" id="logoStatus"></div>
+
+				<div class="row-3">
+					<div>
+						<label>Bentuk Logo:</label>
+						<select id="logo_shape">
+							<option value="circle" selected>Bulat (Circle)</option>
+							<option value="rounded">Membulat (Rounded)</option>
+							<option value="square">Kotak (Square)</option>
+						</select>
+					</div>
+					<div>
+						<label>Bingkai Logo:</label>
+						<select id="logo_frame">
+							<option value="ring" selected>Ring Border</option>
+							<option value="shadow">Shadow Pop</option>
+							<option value="clean">Clean Pad</option>
+						</select>
+					</div>
+					<div>
+						<label>Ring</label>
+						<input type="color" id="logo_ring" value="#2563eb" title="Warna bingkai/ring logo">
+					</div>
+				</div>
+
+				<label>Teks Bingkai Cetak (Opsional):</label>
+				<input type="text" id="qr_caption" placeholder="contoh: SCAN UNTUK ORDER / REVIEW">
+
+				<button type="submit" class="primary">Generate QR Code</button>
+			</form>
+		</div>
+
+		<div class="stack">
+			<div class="card">
+				<h2>
+					<span>Statistik Kunjungan</span>
+					<div class="stats-controls">
+						<select id="statsCode" onchange="loadStats()">
+							<option value="ALL">Semua Barcode</option>
+						</select>
+						<select id="statsRange" onchange="loadStats()">
+							<option value="7d">7 Hari</option>
+							<option value="30d">30 Hari</option>
+						</select>
+					</div>
+				</h2>
+				<div class="chart-scroll">
+					<div id="dailyChart" class="chart-wrap">
+						<div style="width:100%; text-align:center; color:#94a3b8; font-size:12px; align-self:center;">Memuat statistik...</div>
+					</div>
+				</div>
+				<div id="statsMeta" class="stats-meta"></div>
+			</div>
+
+			<div class="card">
+				<div class="toolbar">
+					<h2 style="margin:0; border:none; padding:0;">Daftar Barcode Aktif</h2>
+					<input type="search" id="searchInput" placeholder="Cari short code / URL..." oninput="renderTable()">
+				</div>
+				<table>
+					<thead>
+						<tr>
+							<th>Kode</th>
+							<th>Kategori</th>
+							<th>Target URL / Bio</th>
+							<th>Scan</th>
+							<th>Last Info</th>
+							<th>Aksi</th>
+						</tr>
+					</thead>
+					<tbody id="linksTable">
+						<tr><td colspan="6" style="text-align:center;">Memuat data...</td></tr>
+					</tbody>
+				</table>
+			</div>
+		</div>
+	</div>
+
+	<!-- Floating Action Dropdown -->
+	<div id="actionMenu" class="floating-menu" role="menu"></div>
+
+	<!-- Modal Edit Link / Bio Builder -->
+	<div id="editModal" class="modal-backdrop" onclick="if(event.target===this) closeEditModal()">
+		<div class="modal-card">
+			<h2 style="margin-bottom:8px;">
+				<span id="editModalTitle">Edit Barcode</span>
+				<button type="button" onclick="closeEditModal()" class="btn-sm btn-edit" style="width:auto; padding:6px 12px;">Tutup</button>
+			</h2>
+			<div class="hint" style="margin-bottom:8px;">QR Code lama tetap aktif dan otomatis mengarah ke tujuan terbaru.</div>
+
+			<div id="editSingleGroup">
+				<label>Target URL Baru:</label>
+				<input type="text" id="edit_target_url" placeholder="https://..." autocapitalize="none">
+			</div>
+
+			<div id="editBioGroup" style="display:none;">
+				<label>Daftar Tombol Halaman Bio:</label>
+				<div id="editBioRows" class="bio-rows"></div>
+				<button type="button" class="btn-add-bio" onclick="addBioRow('editBioRows')">+ Tambah Tombol</button>
+			</div>
+
+			<button type="button" class="primary" onclick="saveEditedLink()">Simpan Perubahan</button>
+		</div>
+	</div>
+
+	<!-- Modal QR Customizer & Export (PNG 512/1024 / SVG) -->
+	<div id="qrModal" class="modal-backdrop" onclick="if(event.target===this) closeQrModal()">
+		<div class="modal-card">
+			<h2 style="margin-bottom:8px;">
+				<span id="qrModalTitle">QR Code</span>
+				<button type="button" onclick="closeQrModal()" class="btn-sm btn-edit" style="width:auto; padding:6px 12px;">Tutup</button>
+			</h2>
+			<div style="font-size:12px; color:#475569; word-break:break-all;" id="qrModalUrl"></div>
+
+			<label>Preset Tema Cepat:</label>
+			<div class="preset-bar" id="modalPresetBar"></div>
+
+			<div class="row-2">
+				<div>
+					<label>Bentuk Modul QR:</label>
+					<select id="modal_style" onchange="drawModalQR()">
+						<option value="dots" selected>Dots (Titik Estetik)</option>
+						<option value="rounded">Rounded (Sudut Halus)</option>
+						<option value="pill">Pill (Bulat Tegas)</option>
+						<option value="square">Square (Klasik)</option>
+					</select>
+				</div>
+				<div>
+					<label>Bentuk Mata Sudut:</label>
+					<select id="modal_eye" onchange="drawModalQR()">
+						<option value="rounded" selected>Rounded Eye</option>
+						<option value="circle">Circle Eye</option>
+						<option value="square">Square Eye</option>
+					</select>
+				</div>
+			</div>
+
+			<div class="row-3">
+				<div>
+					<label>Warna Utama:</label>
+					<input type="color" id="modal_fg" value="#0f172a" onchange="drawModalQR()">
+				</div>
+				<div>
+					<label>Gradasi:</label>
+					<input type="color" id="modal_fg2" value="#2563eb" onchange="drawModalQR()">
+				</div>
+				<div>
+					<label>Latar</label>
+					<input type="color" id="modal_bg" value="#ffffff" onchange="drawModalQR()">
+				</div>
+			</div>
+			<div style="margin-top:6px;">
+				<label style="margin-top:4px; display:flex; align-items:center; gap:7px; font-weight:500; cursor:pointer;">
+					<input type="checkbox" id="modal_gradient" checked onchange="drawModalQR()" style="width:auto; margin:0;">
+					Aktifkan gradasi 2 warna pada modul QR
+				</label>
+			</div>
+
+			<div class="row-3">
+				<div>
+					<label>Bentuk Logo:</label>
+					<select id="modal_logo_shape" onchange="drawModalQR()">
+						<option value="circle" selected>Bulat (Circle)</option>
+						<option value="rounded">Membulat (Rounded)</option>
+						<option value="square">Kotak (Square)</option>
+					</select>
+				</div>
+				<div>
+					<label>Bingkai Logo:</label>
+					<select id="modal_logo_frame" onchange="drawModalQR()">
+						<option value="ring" selected>Ring Border</option>
+						<option value="shadow">Shadow Pop</option>
+						<option value="clean">Clean Pad</option>
+					</select>
+				</div>
+				<div>
+					<label>Ring</label>
+					<input type="color" id="modal_logo_ring" value="#2563eb" onchange="drawModalQR()">
+				</div>
+			</div>
+
+			<div class="row-2">
+				<div>
+					<label>Teks Bingkai Cetak:</label>
+					<input type="text" id="modal_caption" placeholder="Kosongkan jika polos" oninput="drawModalQR()">
+				</div>
+				<div>
+					<label>Warna Bingkai Cetak:</label>
+					<input type="color" id="modal_frame_color" value="#0f172a" onchange="drawModalQR()">
+				</div>
+			</div>
+
+			<div class="row-2">
+				<div>
+					<label>Ukuran Export PNG:</label>
+					<select id="modal_size" onchange="drawModalQR()">
+						<option value="1024" selected>1024px (HD Cetak)</option>
+						<option value="512">512px (Standar)</option>
+					</select>
+				</div>
+				<div>
+					<label>Logo Tengah:</label>
+					<input type="file" id="modal_logo" accept="image/*" onchange="handleModalLogo(this)">
+				</div>
+			</div>
+			<div style="margin-top:6px; display:flex; justify-content:space-between; align-items:center;">
+				<span class="hint" id="modalLogoInfo">Logo tersimpan otomatis bila tersedia</span>
+				<button type="button" onclick="clearSavedLogo()" class="btn-sm btn-edit" style="padding:4px 8px; min-height:26px; font-size:11px;">Hapus Logo</button>
+			</div>
+
+			<div class="qr-stage">
+				<canvas id="qrCanvas" width="1024" height="1024"></canvas>
+			</div>
+
+			<div class="actions" style="justify-content:center; gap:8px;">
+				<button type="button" onclick="downloadModalPNG()" class="btn-sm btn-qr" style="padding:10px 8px;">Download PNG</button>
+				<button type="button" onclick="downloadModalSVG()" class="btn-sm btn-svg" style="padding:10px 8px;">Download SVG</button>
+				<button type="button" onclick="downloadServerHD()" class="btn-sm btn-copy" style="padding:10px 8px;">PNG Polos HD</button>
+			</div>
+		</div>
+	</div>
+
+	<script>
+		const LOGO_STORAGE_KEY = 'maps_barcode_saved_logo_v1';
+		const THEME_PRESETS = [
+			{ name: 'Royal Blue', fg: '#0f172a', fg2: '#2563eb', bg: '#ffffff', ring: '#2563eb', grad: true },
+			{ name: 'Emerald Store', fg: '#064e3b', fg2: '#059669', bg: '#ffffff', ring: '#059669', grad: true },
+			{ name: 'Warm Amber', fg: '#451a03', fg2: '#d97706', bg: '#fffbeb', ring: '#d97706', grad: true },
+			{ name: 'Berry Pop', fg: '#4a044e', fg2: '#db2777', bg: '#ffffff', ring: '#db2777', grad: true },
+			{ name: 'Minimal Dark', fg: '#0f172a', fg2: '#334155', bg: '#ffffff', ring: '#0f172a', grad: false }
+		];
+
+		let allLinks = [];
+		let activeQrCode = '';
+		let savedLogoImg = null;
+		let savedLogoDataUrl = '';
+		let editingLinkId = 0;
+		let editingLinkCategory = '';
+		let openMenuTrigger = null;
+
+		function closeActionMenu() {
+			const menu = document.getElementById('actionMenu');
+			menu.classList.remove('open');
+			menu.innerHTML = '';
+			if (openMenuTrigger) {
+				openMenuTrigger.classList.remove('active');
+				openMenuTrigger = null;
+			}
+		}
+
+		function toggleActionMenu(btn, id) {
+			const menu = document.getElementById('actionMenu');
+			const isSame = openMenuTrigger === btn && menu.classList.contains('open');
+			closeActionMenu();
+			if (isSame) return;
+
+			const item = allLinks.find(x => x.id === id);
+			if (!item) return;
+
+			openMenuTrigger = btn;
+			btn.classList.add('active');
+
+			const escapedCode = item.short_code.replace(/'/g, "\\'");
+			menu.innerHTML = `
+				<button type="button" class="menu-item" onclick="closeActionMenu(); openQrModal('${escapedCode}')"><span>Kustomisasi QR</span><span>⬡</span></button>
+				<button type="button" class="menu-item" onclick="closeActionMenu(); copyShortUrl('${escapedCode}')"><span>Salin Link</span><span>⧉</span></button>
+				<button type="button" class="menu-item" onclick="closeActionMenu(); openEditModal(${item.id})"><span>Edit Target / Bio</span><span>✎</span></button>
+				<div class="menu-sep"></div>
+				<button type="button" class="menu-item warn" onclick="closeActionMenu(); resetLinkStats(${item.id})"><span>Reset Statistik</span><span>↺</span></button>
+				<button type="button" class="menu-item danger" onclick="closeActionMenu(); deleteLink(${item.id})"><span>Hapus Barcode</span><span>✕</span></button>
+			`;
+
+			menu.classList.add('open');
+			const rect = btn.getBoundingClientRect();
+			const menuW = menu.offsetWidth || 180;
+			const menuH = menu.offsetHeight || 200;
+			let left = rect.right - menuW;
+			if (left < 10) left = 10;
+			if (left + menuW > window.innerWidth - 10) left = window.innerWidth - menuW - 10;
+
+			let top = rect.bottom + 6;
+			if (top + menuH > window.innerHeight - 10) {
+				top = Math.max(10, rect.top - menuH - 6);
+			}
+
+			menu.style.left = `${left}px`;
+			menu.style.top = `${top}px`;
+		}
+
+		document.addEventListener('click', (e) => {
+			if (!e.target.closest('#actionMenu') && !e.target.closest('.btn-action-dd')) {
+				closeActionMenu();
+			}
+		});
+		document.addEventListener('keydown', (e) => {
+			if (e.key === 'Escape') closeActionMenu();
+		});
+		window.addEventListener('scroll', closeActionMenu, true);
+		window.addEventListener('resize', closeActionMenu);
+
+		function renderPresetBars() {
+			const makeButtons = (target) => THEME_PRESETS.map((p, idx) => `
+				<button type="button" class="preset-chip" onclick="applyThemePreset('${target}', ${idx})">
+					<span class="preset-dot" style="background:linear-gradient(135deg, ${p.fg}, ${p.fg2});"></span>
+					${p.name}
+				</button>
+			`).join('');
+			document.getElementById('formPresetBar').innerHTML = makeButtons('form');
+			document.getElementById('modalPresetBar').innerHTML = makeButtons('modal');
+		}
+
+		function applyThemePreset(target, idx) {
+			const p = THEME_PRESETS[idx];
+			if (!p) return;
+			if (target === 'form') {
+				document.getElementById('qr_fg').value = p.fg;
+				document.getElementById('qr_fg2').value = p.fg2;
+				document.getElementById('qr_bg').value = p.bg;
+				document.getElementById('logo_ring').value = p.ring;
+				document.getElementById('qr_gradient').checked = p.grad;
+			} else {
+				document.getElementById('modal_fg').value = p.fg;
+				document.getElementById('modal_fg2').value = p.fg2;
+				document.getElementById('modal_bg').value = p.bg;
+				document.getElementById('modal_logo_ring').value = p.ring;
+				document.getElementById('modal_frame_color').value = p.fg;
+				document.getElementById('modal_gradient').checked = p.grad;
+				drawModalQR();
+			}
+		}
+
+		function sanitizeCodeInput(input) {
+			input.value = input.value.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-_]/g, '');
+		}
+
+		function normalizeUrlClient(raw) {
+			const trimmed = (raw || '').trim();
+			if (!trimmed) return '';
+			if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(trimmed) && !trimmed.startsWith('mailto:') && !trimmed.startsWith('tel:')) {
+				return 'https://' + trimmed;
+			}
+			return trimmed;
+		}
+
+		function addBioRow(containerId, label = '', url = '') {
+			const container = document.getElementById(containerId);
+			const idx = container.children.length + 1;
+			const box = document.createElement('div');
+			box.className = 'bio-item-box';
+			box.innerHTML = `
+				<div class="bio-item-head">
+					<span class="bio-num">Tombol #${idx}</span>
+					<div class="bio-item-actions">
+						<button type="button" class="btn-mini-bio" title="Geser naik" onclick="moveBioRow(this, -1)">↑</button>
+						<button type="button" class="btn-mini-bio" title="Geser turun" onclick="moveBioRow(this, 1)">↓</button>
+						<button type="button" class="btn-remove-bio" onclick="removeBioRow(this, '${containerId}')">Hapus</button>
+					</div>
+				</div>
+				<input type="text" class="bio-label" placeholder="Label tombol (cth: WhatsApp Order)" value="${label.replace(/"/g, '&quot;')}">
+				<input type="text" class="bio-url" placeholder="Link tujuan (cth: https://wa.me/628...)" autocapitalize="none" value="${url.replace(/"/g, '&quot;')}">
+			`;
+			container.appendChild(box);
+			refreshBioNumbers(containerId);
+		}
+
+		function moveBioRow(btn, dir) {
+			const box = btn.closest('.bio-item-box');
+			const container = box.parentElement;
+			if (dir < 0 && box.previousElementSibling) {
+				container.insertBefore(box, box.previousElementSibling);
+			} else if (dir > 0 && box.nextElementSibling) {
+				container.insertBefore(box.nextElementSibling, box);
+			}
+			refreshBioNumbers(container.id);
+		}
+
+		function removeBioRow(btn, containerId) {
+			const container = document.getElementById(containerId);
+			if (container.children.length <= 1) {
+				const box = btn.closest('.bio-item-box');
+				box.querySelector('.bio-label').value = '';
+				box.querySelector('.bio-url').value = '';
+				return;
+			}
+			btn.closest('.bio-item-box').remove();
+			refreshBioNumbers(containerId);
+		}
+
+		function refreshBioNumbers(containerId) {
+			document.querySelectorAll(`#${containerId} .bio-num`).forEach((el, i) => {
+				el.innerText = `Tombol #${i + 1}`;
+			});
+		}
+
+		function resetBioRows() {
+			const container = document.getElementById('bioRows');
+			container.innerHTML = '';
+			addBioRow('bioRows', 'WhatsApp Order', '');
+			addBioRow('bioRows', 'Google Maps Review', '');
+		}
+
+		function collectBioPayload(containerId) {
+			const items = [];
+			document.querySelectorAll(`#${containerId} .bio-item-box`).forEach(box => {
+				const label = box.querySelector('.bio-label').value.trim();
+				const url = normalizeUrlClient(box.querySelector('.bio-url').value);
+				if (url !== '') {
+					items.push({ label: label || url, url });
+				}
+			});
+			return items.length > 0 ? JSON.stringify(items) : '';
+		}
+
+		function parseBioItemsClient(raw) {
+			try {
+				const parsed = JSON.parse(raw);
+				if (Array.isArray(parsed) && parsed.length > 0) {
+					return parsed.map(x => ({ label: x.label || '', url: x.url || '' }));
+				}
+			} catch (_) {}
+			return (raw || '').split('\n').map(line => line.trim()).filter(Boolean).map(line => {
+				const parts = line.split('|');
+				if (parts.length >= 2) {
+					return { label: parts[0].trim(), url: parts.slice(1).join('|').trim() };
+				}
+				return { label: line, url: line };
+			});
+		}
+
+		function formatBioSummary(raw) {
+			const items = parseBioItemsClient(raw);
+			if (items.length > 0) {
+				return items.map(x => x.label || x.url).join(' • ');
+			}
+			return raw;
+		}
+
+		function loadSavedLogoFromStorage() {
+			try {
+				const dataUrl = localStorage.getItem(LOGO_STORAGE_KEY);
+				if (!dataUrl) return;
+				const img = new Image();
+				img.onload = () => {
+					savedLogoImg = img;
+					savedLogoDataUrl = dataUrl;
+					document.getElementById('logoStatus').innerText = 'Logo tersimpan aktif untuk QR baru & modal.';
+					document.getElementById('modalLogoInfo').innerText = 'Menggunakan logo tersimpan.';
+					if (activeQrCode) drawModalQR();
+				};
+				img.src = dataUrl;
+			} catch (_) {}
+		}
+
+		function saveLogoDataUrl(dataUrl) {
+			if (!dataUrl) return;
+			savedLogoDataUrl = dataUrl;
+			try {
+				localStorage.setItem(LOGO_STORAGE_KEY, dataUrl);
+			} catch (_) {}
+		}
+
+		function clearSavedLogo() {
+			savedLogoImg = null;
+			savedLogoDataUrl = '';
+			try { localStorage.removeItem(LOGO_STORAGE_KEY); } catch (_) {}
+			document.getElementById('qr_logo').value = '';
+			document.getElementById('modal_logo').value = '';
+			document.getElementById('logoStatus').innerText = '';
+			document.getElementById('modalLogoInfo').innerText = 'Tidak ada logo tengah';
+			drawModalQR();
+		}
+
+		function readImageFile(file, persist, cb) {
+			if (!file) { cb(null); return; }
+			const reader = new FileReader();
+			reader.onload = () => {
+				const dataUrl = reader.result;
+				if (persist) saveLogoDataUrl(dataUrl);
+				const img = new Image();
+				img.onload = () => cb(img);
+				img.src = dataUrl;
+			};
+			reader.readAsDataURL(file);
+		}
+
+		document.getElementById('qr_logo').addEventListener('change', (e) => {
+			readImageFile(e.target.files[0], true, (img) => {
+				savedLogoImg = img;
+				document.getElementById('logoStatus').innerText = img ? 'Logo dimuat & disimpan.' : '';
+			});
+		});
+
+		function handleModalLogo(input) {
+			readImageFile(input.files[0], true, (img) => {
+				savedLogoImg = img;
+				document.getElementById('modalLogoInfo').innerText = img ? 'Logo diperbarui.' : 'Tidak ada logo tengah';
+				drawModalQR();
+			});
+		}
+
+		function toggleFields() {
+			const cat = document.getElementById('category').value;
+			const urlGroup = document.getElementById('urlGroup');
+			const bioGroup = document.getElementById('bioGroup');
+			const waGroup = document.getElementById('waGroup');
+			const urlLabel = document.getElementById('urlLabel');
+			const targetInput = document.getElementById('target_url');
+
+			urlGroup.style.display = 'none';
+			bioGroup.style.display = 'none';
+			waGroup.style.display = 'none';
+			targetInput.required = false;
+
+			if (cat === 'WhatsApp') {
+				waGroup.style.display = 'block';
+			} else if (cat === 'Bio') {
+				bioGroup.style.display = 'block';
+			} else {
+				urlGroup.style.display = 'block';
+				targetInput.required = true;
+				urlLabel.innerText = cat === 'Maps' ? 'Link Google Maps / Review:' : 'Target URL:';
+			}
+		}
+
+		function isFinderCell(r, c, count) {
+			const inTopLeft = r < 7 && c < 7;
+			const inTopRight = r < 7 && c >= count - 7;
+			const inBottomLeft = r >= count - 7 && c < 7;
+			return inTopLeft || inTopRight || inBottomLeft;
+		}
+
+		function getFinderOrigins(count) {
+			return [
+				[0, 0],
+				[0, count - 7],
+				[count - 7, 0]
+			];
+		}
+
+		function buildQrMatrix(text) {
+			if (typeof qrcode === 'undefined') return null;
+			const qr = qrcode(0, 'H');
+			qr.addData(text);
+			qr.make();
+			return qr;
+		}
+
+		function drawRoundedRectPath(ctx, x, y, w, h, r) {
+			const rad = Math.min(r, w / 2, h / 2);
+			ctx.beginPath();
+			ctx.moveTo(x + rad, y);
+			ctx.arcTo(x + w, y, x + w, y + h, rad);
+			ctx.arcTo(x + w, y + h, x, y + h, rad);
+			ctx.arcTo(x, y + h, x, y, rad);
+			ctx.arcTo(x, y, x + w, y, rad);
+			ctx.closePath();
+		}
+
+		function traceLogoShape(ctx, cx, cy, boxSize, shapeMode) {
+			const half = boxSize / 2;
+			if (shapeMode === 'circle') {
+				ctx.beginPath();
+				ctx.arc(cx, cy, half, 0, Math.PI * 2);
+				ctx.closePath();
+			} else if (shapeMode === 'rounded') {
+				drawRoundedRectPath(ctx, cx - half, cy - half, boxSize, boxSize, boxSize * 0.24);
+			} else {
+				drawRoundedRectPath(ctx, cx - half, cy - half, boxSize, boxSize, boxSize * 0.04);
+			}
+		}
+
+		function drawStyledLogo(ctx, logoImg, qrSize, offsetX, offsetY, bg, shapeMode, frameMode, ringColor) {
+			const badgeSize = Math.floor(qrSize * 0.23);
+			const pad = Math.max(4, Math.floor(badgeSize * 0.12));
+			const cx = offsetX + qrSize / 2;
+			const cy = offsetY + qrSize / 2;
+
+			ctx.save();
+			if (frameMode === 'shadow') {
+				ctx.shadowColor = 'rgba(15, 23, 42, 0.22)';
+				ctx.shadowBlur = Math.max(8, Math.floor(qrSize * 0.02));
+				ctx.shadowOffsetY = Math.max(3, Math.floor(qrSize * 0.006));
+			}
+
+			ctx.fillStyle = bg;
+			traceLogoShape(ctx, cx, cy, badgeSize + pad * 2, shapeMode || 'circle');
+			ctx.fill();
+
+			ctx.shadowColor = 'transparent';
+
+			ctx.save();
+			traceLogoShape(ctx, cx, cy, badgeSize, shapeMode || 'circle');
+			ctx.clip();
+
+			const aspect = logoImg.width && logoImg.height ? (logoImg.width / logoImg.height) : 1;
+			let drawW = badgeSize;
+			let drawH = badgeSize;
+			if (aspect > 1) {
+				drawW = badgeSize * aspect;
+			} else if (aspect < 1) {
+				drawH = badgeSize / aspect;
+			}
+			ctx.drawImage(logoImg, cx - drawW / 2, cy - drawH / 2, drawW, drawH);
+			ctx.restore();
+
+			if (frameMode === 'ring') {
+				ctx.strokeStyle = ringColor || '#2563eb';
+				ctx.lineWidth = Math.max(3, Math.floor(qrSize * 0.008));
+				traceLogoShape(ctx, cx, cy, badgeSize + pad * 2, shapeMode || 'circle');
+				ctx.stroke();
+			} else if (frameMode === 'shadow') {
+				ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+				ctx.lineWidth = Math.max(1.5, Math.floor(qrSize * 0.003));
+				traceLogoShape(ctx, cx, cy, badgeSize + pad * 2, shapeMode || 'circle');
+				ctx.stroke();
+			}
+
+			ctx.restore();
+		}
+
+		function drawFinderEyesCanvas(ctx, cell, quiet, count, offsetX, offsetY, eyeStyle, fgFill, bg) {
+			const origins = getFinderOrigins(count);
+			for (const [r0, c0] of origins) {
+				const x = offsetX + (c0 + quiet) * cell;
+				const y = offsetY + (r0 + quiet) * cell;
+				const outerSize = 7 * cell;
+				const innerGap = 1 * cell;
+				const innerSize = 5 * cell;
+				const centerGap = 2 * cell;
+				const centerSize = 3 * cell;
+
+				ctx.fillStyle = fgFill;
+				if (eyeStyle === 'circle') {
+					ctx.beginPath();
+					ctx.arc(x + outerSize / 2, y + outerSize / 2, outerSize / 2, 0, Math.PI * 2);
+					ctx.fill();
+
+					ctx.fillStyle = bg;
+					ctx.beginPath();
+					ctx.arc(x + outerSize / 2, y + outerSize / 2, innerSize / 2, 0, Math.PI * 2);
+					ctx.fill();
+
+					ctx.fillStyle = fgFill;
+					ctx.beginPath();
+					ctx.arc(x + outerSize / 2, y + outerSize / 2, centerSize / 2, 0, Math.PI * 2);
+					ctx.fill();
+				} else {
+					const rOuter = eyeStyle === 'rounded' ? cell * 1.8 : 0;
+					const rInner = eyeStyle === 'rounded' ? cell * 1.2 : 0;
+					const rCenter = eyeStyle === 'rounded' ? cell * 0.8 : 0;
+
+					drawRoundedRectPath(ctx, x, y, outerSize, outerSize, rOuter);
+					ctx.fill();
+
+					ctx.fillStyle = bg;
+					drawRoundedRectPath(ctx, x + innerGap, y + innerGap, innerSize, innerSize, rInner);
+					ctx.fill();
+
+					ctx.fillStyle = fgFill;
+					drawRoundedRectPath(ctx, x + centerGap, y + centerGap, centerSize, centerSize, rCenter);
+					ctx.fill();
+				}
+			}
+		}
+
+		function renderQrToCanvas(canvas, text, opts) {
+			const {
+				fg = '#0f172a',
+				fg2 = '#2563eb',
+				useGradient = false,
+				bg = '#ffffff',
+				logoImg = null,
+				sizePx = 1024,
+				styleMode = 'dots',
+				eyeMode = 'rounded',
+				logoShape = 'circle',
+				logoFrame = 'ring',
+				logoRing = '#2563eb',
+				caption = '',
+				frameColor = '#0f172a'
+			} = opts || {};
+
+			const cleanCaption = (caption || '').trim();
+			const hasFrame = cleanCaption.length > 0;
+			const framePad = hasFrame ? Math.floor(sizePx * 0.055) : 0;
+			const footerH = hasFrame ? Math.floor(sizePx * 0.14) : 0;
+			const totalW = sizePx + framePad * 2;
+			const totalH = sizePx + framePad * 2 + footerH;
+
+			canvas.width = totalW;
+			canvas.height = totalH;
+
+			const ctx = canvas.getContext('2d');
+			ctx.fillStyle = hasFrame ? frameColor : bg;
+			ctx.fillRect(0, 0, totalW, totalH);
+
+			if (hasFrame) {
+				ctx.fillStyle = bg;
+				drawRoundedRectPath(ctx, framePad, framePad, sizePx, sizePx, Math.floor(sizePx * 0.045));
+				ctx.fill();
+
+				ctx.fillStyle = '#ffffff';
+				ctx.font = `700 ${Math.floor(sizePx * 0.052)}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+				ctx.textAlign = 'center';
+				ctx.textBaseline = 'middle';
+				ctx.fillText(cleanCaption.slice(0, 34), totalW / 2, framePad + sizePx + footerH / 2);
+			}
+
+			const qr = buildQrMatrix(text);
+			if (!qr) {
+				ctx.fillStyle = fg;
+				ctx.font = '18px sans-serif';
+				ctx.fillText('QR library offline', framePad + 24, framePad + 48);
+				return;
+			}
+
+			const count = qr.getModuleCount();
+			const quiet = 4;
+			const cell = sizePx / (count + quiet * 2);
+
+			let fgFill = fg;
+			if (useGradient) {
+				const grad = ctx.createLinearGradient(framePad, framePad, framePad + sizePx, framePad + sizePx);
+				grad.addColorStop(0, fg);
+				grad.addColorStop(1, fg2);
+				fgFill = grad;
+			}
+
+			ctx.fillStyle = fgFill;
+			for (let r = 0; r < count; r++) {
+				for (let c = 0; c < count; c++) {
+					if (!qr.isDark(r, c) || isFinderCell(r, c, count)) continue;
+					const x = framePad + (c + quiet) * cell;
+					const y = framePad + (r + quiet) * cell;
+
+					if (styleMode === 'dots') {
+						const radius = cell * 0.42;
+						ctx.beginPath();
+						ctx.arc(x + cell / 2, y + cell / 2, radius, 0, Math.PI * 2);
+						ctx.fill();
+					} else if (styleMode === 'pill') {
+						drawRoundedRectPath(ctx, x + cell * 0.08, y + cell * 0.08, cell * 0.84, cell * 0.84, cell * 0.42);
+						ctx.fill();
+					} else if (styleMode === 'rounded') {
+						drawRoundedRectPath(ctx, x + cell * 0.04, y + cell * 0.04, cell * 0.92, cell * 0.92, cell * 0.26);
+						ctx.fill();
+					} else {
+						ctx.fillRect(Math.floor(x), Math.floor(y), Math.ceil(cell), Math.ceil(cell));
+					}
+				}
+			}
+
+			drawFinderEyesCanvas(ctx, cell, quiet, count, framePad, framePad, eyeMode, fgFill, bg);
+
+			if (logoImg) {
+				drawStyledLogo(ctx, logoImg, sizePx, framePad, framePad, bg, logoShape, logoFrame, logoRing);
+			}
+		}
+
+		function escapeXml(str) {
+			return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+		}
+
+		function buildQrSVG(text, opts) {
+			const {
+				fg = '#0f172a',
+				fg2 = '#2563eb',
+				useGradient = false,
+				bg = '#ffffff',
+				styleMode = 'dots',
+				eyeMode = 'rounded',
+				logoDataUrl = '',
+				logoShape = 'circle',
+				logoFrame = 'ring',
+				logoRing = '#2563eb',
+				caption = '',
+				frameColor = '#0f172a'
+			} = opts || {};
+
+			const qr = buildQrMatrix(text);
+			if (!qr) return '';
+			const count = qr.getModuleCount();
+			const quiet = 4;
+			const total = count + quiet * 2;
+			const cleanCaption = (caption || '').trim();
+			const hasFrame = cleanCaption.length > 0;
+			const pad = hasFrame ? 2 : 0;
+			const footer = hasFrame ? 5.2 : 0;
+			const viewW = total + pad * 2;
+			const viewH = total + pad * 2 + footer;
+
+			let defs = '';
+			let fgRef = fg;
+			if (useGradient) {
+				defs += `<linearGradient id="qrGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="${fg}"/><stop offset="100%" stop-color="${fg2}"/></linearGradient>`;
+				fgRef = 'url(#qrGrad)';
+			}
+
+			let shapes = '';
+			for (let r = 0; r < count; r++) {
+				for (let c = 0; c < count; c++) {
+					if (!qr.isDark(r, c) || isFinderCell(r, c, count)) continue;
+					const x = c + quiet + pad;
+					const y = r + quiet + pad;
+					if (styleMode === 'dots') {
+						shapes += `<circle cx="${(x + 0.5).toFixed(2)}" cy="${(y + 0.5).toFixed(2)}" r="0.42"/>`;
+					} else if (styleMode === 'pill') {
+						shapes += `<rect x="${(x + 0.08).toFixed(2)}" y="${(y + 0.08).toFixed(2)}" width="0.84" height="0.84" rx="0.42"/>`;
+					} else if (styleMode === 'rounded') {
+						shapes += `<rect x="${(x + 0.04).toFixed(2)}" y="${(y + 0.04).toFixed(2)}" width="0.92" height="0.92" rx="0.26"/>`;
+					} else {
+						shapes += `<rect x="${x}" y="${y}" width="1" height="1"/>`;
+					}
+				}
+			}
+
+			for (const [r0, c0] of getFinderOrigins(count)) {
+				const x = c0 + quiet + pad;
+				const y = r0 + quiet + pad;
+				if (eyeMode === 'circle') {
+					const cx = x + 3.5;
+					const cy = y + 3.5;
+					shapes += `<circle cx="${cx}" cy="${cy}" r="3.5"/><circle cx="${cx}" cy="${cy}" r="2.5" fill="${bg}"/><circle cx="${cx}" cy="${cy}" r="1.5"/>`;
+				} else {
+					const rOut = eyeMode === 'rounded' ? 1.8 : 0;
+					const rIn = eyeMode === 'rounded' ? 1.2 : 0;
+					const rCen = eyeMode === 'rounded' ? 0.8 : 0;
+					shapes += `<rect x="${x}" y="${y}" width="7" height="7" rx="${rOut}"/><rect x="${x + 1}" y="${y + 1}" width="5" height="5" rx="${rIn}" fill="${bg}"/><rect x="${x + 2}" y="${y + 2}" width="3" height="3" rx="${rCen}"/>`;
+				}
+			}
+
+			let logoSvg = '';
+			if (logoDataUrl) {
+				const badgeSize = total * 0.23;
+				const badgePad = badgeSize * 0.12;
+				const outerSize = badgeSize + badgePad * 2;
+				const cx = pad + total / 2;
+				const cy = pad + total / 2;
+				const rxInner = logoShape === 'circle' ? badgeSize / 2 : (logoShape === 'rounded' ? badgeSize * 0.24 : badgeSize * 0.04);
+				const rxOuter = logoShape === 'circle' ? outerSize / 2 : (logoShape === 'rounded' ? outerSize * 0.24 : outerSize * 0.04);
+
+				defs += `<clipPath id="logoClip"><rect x="${(cx - badgeSize / 2).toFixed(2)}" y="${(cy - badgeSize / 2).toFixed(2)}" width="${badgeSize.toFixed(2)}" height="${badgeSize.toFixed(2)}" rx="${rxInner.toFixed(2)}"/></clipPath>`;
+				const strokeAttr = logoFrame === 'ring'
+					? ` stroke="${logoRing}" stroke-width="${(total * 0.008).toFixed(2)}"`
+					: (logoFrame === 'shadow' ? ` stroke="#cbd5e1" stroke-width="${(total * 0.003).toFixed(2)}"` : '');
+
+				logoSvg += `<rect x="${(cx - outerSize / 2).toFixed(2)}" y="${(cy - outerSize / 2).toFixed(2)}" width="${outerSize.toFixed(2)}" height="${outerSize.toFixed(2)}" rx="${rxOuter.toFixed(2)}" fill="${bg}"${strokeAttr}/>`;
+				logoSvg += `<image href="${logoDataUrl}" x="${(cx - badgeSize / 2).toFixed(2)}" y="${(cy - badgeSize / 2).toFixed(2)}" width="${badgeSize.toFixed(2)}" height="${badgeSize.toFixed(2)}" preserveAspectRatio="xMidYMid slice" clip-path="url(#logoClip)"/>`;
+			}
+
+			const frameBg = hasFrame
+				? `<rect width="${viewW}" height="${viewH}" fill="${frameColor}"/><rect x="${pad}" y="${pad}" width="${total}" height="${total}" rx="1.6" fill="${bg}"/><text x="${(viewW / 2).toFixed(2)}" y="${(pad + total + footer * 0.62).toFixed(2)}" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-weight="700" font-size="1.9">${escapeXml(cleanCaption.slice(0, 34))}</text>`
+				: `<rect width="${viewW}" height="${viewH}" fill="${bg}"/>`;
+
+			return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${viewW} ${viewH}">${defs ? `<defs>${defs}</defs>` : ''}${frameBg}<g fill="${fgRef}">${shapes}</g>${logoSvg}</svg>`;
+		}
+
+		function getCurrentModalQrOptions() {
+			return {
+				fg: document.getElementById('modal_fg').value,
+				fg2: document.getElementById('modal_fg2').value,
+				useGradient: document.getElementById('modal_gradient').checked,
+				bg: document.getElementById('modal_bg').value,
+				styleMode: document.getElementById('modal_style').value,
+				eyeMode: document.getElementById('modal_eye').value,
+				logoImg: savedLogoImg,
+				logoDataUrl: savedLogoDataUrl,
+				logoShape: document.getElementById('modal_logo_shape').value,
+				logoFrame: document.getElementById('modal_logo_frame').value,
+				logoRing: document.getElementById('modal_logo_ring').value,
+				caption: document.getElementById('modal_caption').value,
+				frameColor: document.getElementById('modal_frame_color').value,
+				sizePx: Number(document.getElementById('modal_size').value) || 1024
+			};
+		}
+
+		function openQrModal(code, presetOpts) {
+			activeQrCode = code;
+			document.getElementById('qrModalTitle').innerText = `/r/${code}`;
+			document.getElementById('qrModalUrl').innerText = `${window.location.origin}/r/${code}`;
+			if (presetOpts) {
+				if (presetOpts.fg) document.getElementById('modal_fg').value = presetOpts.fg;
+				if (presetOpts.fg2) document.getElementById('modal_fg2').value = presetOpts.fg2;
+				if (typeof presetOpts.useGradient === 'boolean') document.getElementById('modal_gradient').checked = presetOpts.useGradient;
+				if (presetOpts.bg) document.getElementById('modal_bg').value = presetOpts.bg;
+				if (presetOpts.styleMode) document.getElementById('modal_style').value = presetOpts.styleMode;
+				if (presetOpts.eyeMode) document.getElementById('modal_eye').value = presetOpts.eyeMode;
+				if (presetOpts.logoShape) document.getElementById('modal_logo_shape').value = presetOpts.logoShape;
+				if (presetOpts.logoFrame) document.getElementById('modal_logo_frame').value = presetOpts.logoFrame;
+				if (presetOpts.logoRing) document.getElementById('modal_logo_ring').value = presetOpts.logoRing;
+				if (typeof presetOpts.caption === 'string') document.getElementById('modal_caption').value = presetOpts.caption;
+			}
+			document.getElementById('modalLogoInfo').innerText = savedLogoImg ? 'Menggunakan logo tersimpan.' : 'Tidak ada logo tengah';
+			document.getElementById('qrModal').classList.add('open');
+			drawModalQR();
+		}
+
+		function closeQrModal() {
+			document.getElementById('qrModal').classList.remove('open');
+			activeQrCode = '';
+		}
+
+		function drawModalQR() {
+			if (!activeQrCode) return;
+			const canvas = document.getElementById('qrCanvas');
+			const urlText = `${window.location.origin}/r/${activeQrCode}`;
+			renderQrToCanvas(canvas, urlText, getCurrentModalQrOptions());
+		}
+
+		function downloadModalPNG() {
+			const opts = getCurrentModalQrOptions();
+			const canvas = document.getElementById('qrCanvas');
+			const a = document.createElement('a');
+			a.download = `QR-${activeQrCode}-${opts.sizePx}px.png`;
+			a.href = canvas.toDataURL('image/png');
+			a.click();
+		}
+
+		function downloadServerHD() {
+			const sizePx = Number(document.getElementById('modal_size').value) || 1024;
+			window.location.href = `/qr/${encodeURIComponent(activeQrCode)}?size=${sizePx}`;
+		}
+
+		function downloadModalSVG() {
+			const opts = getCurrentModalQrOptions();
+			const svg = buildQrSVG(`${window.location.origin}/r/${activeQrCode}`, opts);
+			if (!svg) {
+				downloadServerHD();
+				return;
+			}
+			const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+			const url = URL.createObjectURL(blob);
+			const a = document.createElement('a');
+			a.download = `QR-${activeQrCode}-${opts.styleMode}.svg`;
+			a.href = url;
+			a.click();
+			setTimeout(() => URL.revokeObjectURL(url), 1000);
+		}
+
+		async function copyShortUrl(code) {
+			const full = `${window.location.origin}/r/${code}`;
+			try {
+				await navigator.clipboard.writeText(full);
+				alert('Tautan disalin: ' + full);
+			} catch (_) {
+				prompt('Salin tautan:', full);
+			}
+		}
+
+		function syncStatsCodeOptions() {
+			const sel = document.getElementById('statsCode');
+			const prev = sel.value;
+			sel.innerHTML = '<option value="ALL">Semua Barcode</option>' + allLinks.map(l =>
+				`<option value="${l.short_code.replace(/"/g, '&quot;')}">/r/${l.short_code}</option>`
+			).join('');
+			if ([...sel.options].some(o => o.value === prev)) {
+				sel.value = prev;
+			}
+		}
+
+		async function loadStats() {
+			const range = document.getElementById('statsRange').value;
+			const code = document.getElementById('statsCode').value || 'ALL';
+			const chart = document.getElementById('dailyChart');
+			const meta = document.getElementById('statsMeta');
+			chart.classList.toggle('wide', range === '30d');
+			try {
+				const res = await fetch(`/api/stats?range=${encodeURIComponent(range)}&code=${encodeURIComponent(code)}`);
+				if (!res.ok) throw new Error('HTTP ' + res.status);
+				const data = await res.json();
+				const daily = Array.isArray(data.daily) ? data.daily : [];
+				const maxVal = Math.max(1, ...daily.map(d => d.count));
+
+				chart.innerHTML = daily.map(d => {
+					const pct = Math.round((d.count / maxVal) * 100);
+					const shortDay = d.date.slice(5);
+					return `
+						<div class="bar-col" title="${d.date}: ${d.count} scan">
+							<div class="bar-val">${d.count > 0 ? d.count : ''}</div>
+							<div class="bar" style="height:${d.count > 0 ? Math.max(8, pct) : 2}%;"></div>
+							<div class="bar-lbl">${shortDay}</div>
+						</div>
+					`;
+				}).join('');
+
+				const devText = (data.devices || []).map(x => `${x.device}: ${x.count}`).join(' • ') || 'Belum ada data perangkat';
+				const scopeText = code === 'ALL' ? 'Semua barcode' : `/r/${code}`;
+				meta.innerHTML = `<span>${scopeText} (${data.range || range}): <b>${data.total_scans || 0}x</b></span><span>${devText}</span>`;
+			} catch (err) {
+				chart.innerHTML = '<div style="width:100%; text-align:center; color:#b91c1c; font-size:12px; align-self:center;">Gagal memuat statistik.</div>';
+				meta.innerHTML = '';
+			}
+		}
+
+		function renderTable() {
+			closeActionMenu();
+			const tbody = document.getElementById('linksTable');
+			const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+			const filtered = allLinks.filter(item =>
+				item.short_code.toLowerCase().includes(q) ||
+				item.category.toLowerCase().includes(q) ||
+				item.target_url.toLowerCase().includes(q)
+			);
+
+			if (filtered.length === 0) {
+				tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:#94a3b8; display:block;">${allLinks.length === 0 ? 'Belum ada barcode dibuat.' : 'Tidak ada hasil yang cocok.'}</td></tr>`;
+				return;
+			}
+
+			tbody.innerHTML = filtered.map(item => {
+				const safeCode = encodeURIComponent(item.short_code);
+				const displayTarget = item.category === 'Bio'
+					? formatBioSummary(item.target_url)
+					: item.target_url;
+				const safeTitle = displayTarget.replace(/"/g, '&quot;');
+				return `
+					<tr>
+						<td class="cell-top">
+							<a href="/r/${safeCode}" target="_blank" class="code-link">/r/${item.short_code}</a>
+							<span class="badge badge-${item.category}">${item.category}</span>
+						</td>
+						<td data-label="Kategori" class="hide-mobile"><span class="badge badge-${item.category}">${item.category}</span></td>
+						<td data-label="Target URL" class="url-cell" title="${safeTitle}">${displayTarget}</td>
+						<td data-label="Total Scan"><b>${item.click_count}x</b></td>
+						<td data-label="Terakhir" style="font-size:11.5px; color:#64748b;">${item.last_device} (${item.last_scanned})</td>
+						<td class="cell-actions">
+							<button type="button" onclick="toggleActionMenu(this, ${item.id})" class="btn-action-dd" aria-haspopup="menu">Aksi ▾</button>
+						</td>
+					</tr>
+				`;
+			}).join('');
+		}
+
+		async function loadLinks() {
+			const tbody = document.getElementById('linksTable');
+			try {
+				const res = await fetch('/api/links');
+				if (!res.ok) throw new Error('HTTP ' + res.status);
+				const data = await res.json();
+				allLinks = Array.isArray(data) ? data : [];
+				syncStatsCodeOptions();
+				renderTable();
+			} catch (err) {
+				tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#b91c1c; display:block;">Gagal memuat data barcode.</td></tr>';
+			}
+		}
+
+		function openEditModal(id) {
+			const item = allLinks.find(x => x.id === id);
+			if (!item) return;
+			editingLinkId = item.id;
+			editingLinkCategory = item.category;
+			document.getElementById('editModalTitle').innerText = `Edit /r/${item.short_code}`;
+
+			const singleGroup = document.getElementById('editSingleGroup');
+			const bioGroup = document.getElementById('editBioGroup');
+
+			if (item.category === 'Bio') {
+				singleGroup.style.display = 'none';
+				bioGroup.style.display = 'block';
+				const container = document.getElementById('editBioRows');
+				container.innerHTML = '';
+				const parsed = parseBioItemsClient(item.target_url);
+				if (parsed.length === 0) {
+					addBioRow('editBioRows', '', '');
+				} else {
+					parsed.forEach(btn => addBioRow('editBioRows', btn.label, btn.url));
+				}
+			} else {
+				bioGroup.style.display = 'none';
+				singleGroup.style.display = 'block';
+				document.getElementById('edit_target_url').value = item.target_url;
+			}
+			document.getElementById('editModal').classList.add('open');
+		}
+
+		function closeEditModal() {
+			document.getElementById('editModal').classList.remove('open');
+			editingLinkId = 0;
+			editingLinkCategory = '';
+		}
+
+		async function saveEditedLink() {
+			if (!editingLinkId) return;
+			const newTarget = editingLinkCategory === 'Bio'
+				? collectBioPayload('editBioRows')
+				: normalizeUrlClient(document.getElementById('edit_target_url').value);
+
+			if (!newTarget) {
+				alert('Target URL atau minimal 1 tombol Bio wajib diisi.');
+				return;
+			}
+
+			const res = await fetch('/api/update', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ id: editingLinkId, target_url: newTarget })
+			});
+			const data = await res.json();
+			if (!res.ok) {
+				alert(data.error || 'Gagal memperbarui barcode');
+				return;
+			}
+			closeEditModal();
+			loadLinks();
+		}
+
+		document.getElementById('createForm').onsubmit = async (e) => {
+			e.preventDefault();
+			const cat = document.getElementById('category').value;
+			const shortCodeVal = document.getElementById('short_code').value.trim();
+			const presetOpts = {
+				fg: document.getElementById('qr_fg').value,
+				fg2: document.getElementById('qr_fg2').value,
+				useGradient: document.getElementById('qr_gradient').checked,
+				bg: document.getElementById('qr_bg').value,
+				styleMode: document.getElementById('qr_style').value,
+				eyeMode: document.getElementById('qr_eye').value,
+				logoShape: document.getElementById('logo_shape').value,
+				logoFrame: document.getElementById('logo_frame').value,
+				logoRing: document.getElementById('logo_ring').value,
+				caption: document.getElementById('qr_caption').value
+			};
+
+			const targetVal = cat === 'Bio'
+				? collectBioPayload('bioRows')
+				: normalizeUrlClient(document.getElementById('target_url').value);
+
+			const payload = {
+				category: cat,
+				short_code: shortCodeVal,
+				target_url: targetVal,
+				wa_phone: document.getElementById('wa_phone').value,
+				wa_text: document.getElementById('wa_text').value
+			};
+
+			const res = await fetch('/api/create', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify(payload)
+			});
+			const data = await res.json();
+			if (res.ok) {
+				document.getElementById('createForm').reset();
+				document.getElementById('qr_fg').value = presetOpts.fg;
+				document.getElementById('qr_fg2').value = presetOpts.fg2;
+				document.getElementById('qr_gradient').checked = presetOpts.useGradient;
+				document.getElementById('qr_bg').value = presetOpts.bg;
+				document.getElementById('qr_style').value = presetOpts.styleMode;
+				document.getElementById('qr_eye').value = presetOpts.eyeMode;
+				document.getElementById('logo_shape').value = presetOpts.logoShape;
+				document.getElementById('logo_frame').value = presetOpts.logoFrame;
+				document.getElementById('logo_ring').value = presetOpts.logoRing;
+				document.getElementById('qr_caption').value = presetOpts.caption;
+				resetBioRows();
+				toggleFields();
+				loadLinks();
+				loadStats();
+				openQrModal(shortCodeVal, presetOpts);
+			} else {
+				alert(data.error || 'Gagal menyimpan');
+			}
+		};
+
+		async function resetLinkStats(id) {
+			if (!confirm("Reset jumlah scan dan riwayat log barcode ini ke 0?")) return;
+			const res = await fetch('/api/reset-stats', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ id: id })
+			});
+			if (!res.ok) {
+				alert('Gagal mereset statistik');
+				return;
+			}
+			loadLinks();
+			loadStats();
+		}
+
+		async function deleteLink(id) {
+			if (!confirm("Yakin hapus barcode ini?")) return;
+			const res = await fetch('/api/delete', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ id: id })
+			});
+			if (!res.ok) {
+				alert('Gagal menghapus barcode');
+				return;
+			}
+			loadLinks();
+			loadStats();
+		}
+
+		renderPresetBars();
+		resetBioRows();
+		loadSavedLogoFromStorage();
+		toggleFields();
+		loadLinks();
+		loadStats();
+	</script>
+</body>
+</html>
