@@ -494,7 +494,7 @@ var bioTmpl = template.Must(template.New("bio").Parse(`<!DOCTYPE html>
 		a.btn svg { flex-shrink: 0; color: #94a3b8; transition: color 0.16s ease, transform 0.16s ease; }
 		a.btn:hover { border-color: #c7d6ee; background: #fbfdff; transform: translateY(-1.5px); box-shadow: 0 12px 22px -16px rgba(15, 23, 42, 0.45); }
 		a.btn:hover svg { color: var(--accent); transform: translateX(2px); }
-		a.btn:active { transform: translateY(0); }
+		a.btn:active { transform: translateY(0) scale(.985); }
 		a.btn:focus-visible { outline: 3px solid rgba(37, 99, 235, 0.35); outline-offset: 2px; }
 		a.btn:nth-child(1) { animation-delay: 0.04s; }
 		a.btn:nth-child(2) { animation-delay: 0.08s; }

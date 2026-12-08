@@ -368,6 +368,33 @@
 				grid-template-columns: repeat(3, 1fr);
 			}
 		}
+
+		/* Motion: quick feedback, same easing everywhere. Exit animations are
+		   skipped because modals/menus close via display:none. */
+		button, .btn-sm, .btn-action-dd, .preset-chip, .menu-item, .btn-add-bio,
+		.btn-mini-bio, .btn-remove-bio {
+			transition: background-color .15s ease, color .15s ease, border-color .15s ease,
+				box-shadow .15s ease, transform .12s ease;
+		}
+		button:not(:disabled):active, .btn-sm:active, .btn-action-dd:active,
+		.preset-chip:active, .menu-item:active, .btn-add-bio:active,
+		.btn-mini-bio:active, .btn-remove-bio:active { transform: scale(.97); }
+		input, select, textarea { transition: border-color .15s ease, box-shadow .15s ease; }
+		input:focus, select:focus, textarea:focus {
+			outline: none;
+			border-color: #2563eb;
+			box-shadow: 0 0 0 3px rgba(37, 99, 235, .16);
+		}
+		.modal-backdrop.open { animation: fadeIn .16s ease both; }
+		.modal-backdrop.open .modal-card { animation: popIn .22s cubic-bezier(.22, 1, .36, 1) both; }
+		.floating-menu.open { animation: popIn .14s cubic-bezier(.22, 1, .36, 1) both; transform-origin: top right; }
+		.bio-item-box { animation: rowIn .18s ease both; }
+		@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+		@keyframes popIn { from { opacity: 0; transform: translateY(8px) scale(.97); } to { opacity: 1; transform: none; } }
+		@keyframes rowIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+		@media (prefers-reduced-motion: reduce) {
+			*, *::before, *::after { animation: none !important; transition: none !important; }
+		}
 	</style>
 </head>
 <body>
