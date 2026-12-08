@@ -374,6 +374,7 @@ func main() {
 		w.Header().Set("Cache-Control", "no-cache")
 		http.ServeFile(w, r, "./static/public/index.html")
 	})
+	http.Handle("/public/", http.StripPrefix("/public/", http.FileServer(http.Dir("./static/public"))))
 	http.HandleFunc("/api/links", basicAuth(handleListLinks))
 	http.HandleFunc("/api/stats", basicAuth(handleStats))
 	http.HandleFunc("/api/create", basicAuth(handleCreateLink))
