@@ -3,239 +3,164 @@
 <head>
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-	<meta name="theme-color" content="#f1f5f9">
-	<meta name="description" content="Jasa QR code dinamis dan halaman bio untuk UMKM: cetak QR sekali, ganti tujuan kapan saja tanpa cetak ulang.">
+	<meta name="theme-color" content="#ffffff">
+	<meta name="description" content="QR dinamis untuk UMKM: cetak sekali, ganti tujuan kapan saja tanpa cetak ulang.">
 	<title>QR Dinamis untuk UMKM — Cetak Sekali, Ganti Kapan Saja</title>
 	<style>
+		:root {
+			--ink: #0b1220;
+			--muted: #6b7789;
+			--line: #e8ecf1;
+			--bg: #ffffff;
+		}
 		* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+		html { -webkit-text-size-adjust: 100%; }
 		body {
-			font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-			max-width: 960px;
-			margin: 22px auto;
-			padding: 0 16px 32px;
-			background: #f1f5f9;
-			color: #1e293b;
+			margin: 0;
+			background: var(--bg);
+			color: var(--ink);
+			font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+			-webkit-font-smoothing: antialiased;
+			font-size: 16px;
+			line-height: 1.5;
 		}
-		.header {
+		.wrap {
+			max-width: 720px;
+			margin: 0 auto;
+			padding: clamp(40px, 11vh, 104px) 22px 40px;
+		}
+		.top {
 			display: flex;
-			justify-content: space-between;
 			align-items: center;
-			margin-bottom: 16px;
-			flex-wrap: wrap;
-			gap: 10px;
+			justify-content: space-between;
+			gap: 12px;
+			margin-bottom: clamp(48px, 12vh, 96px);
+			font-size: 13px;
 		}
-		.brand { font-size: 20px; margin: 0; color: #0f172a; line-height: 1.25; font-weight: 700; }
-		.pill {
+		.brand { font-weight: 600; letter-spacing: -0.01em; }
+		.brand span { color: var(--muted); font-weight: 500; }
+		.kicker {
 			font-size: 11.5px;
-			color: #475569;
-			background: #e2e8f0;
-			padding: 5px 10px;
-			border-radius: 99px;
 			font-weight: 600;
-		}
-		.card {
-			background: white;
-			padding: 18px;
-			border-radius: 12px;
-			box-shadow: 0 1px 3px rgba(0,0,0,0.08);
-		}
-		.card + .card { margin-top: 18px; }
-		.card h2 {
-			font-size: 15px;
-			margin: 0 0 12px 0;
-			border-bottom: 1px solid #e2e8f0;
-			padding-bottom: 9px;
-			color: #0f172a;
-		}
-		.hero { padding: 30px 24px; }
-		.hero .eyebrow {
-			display: inline-block;
-			font-size: 11.5px;
-			font-weight: 700;
-			letter-spacing: 0.04em;
+			letter-spacing: 0.1em;
 			text-transform: uppercase;
-			color: #1d4ed8;
-			background: #dbeafe;
-			padding: 5px 11px;
-			border-radius: 99px;
-			margin-bottom: 14px;
+			color: var(--muted);
+			margin: 0 0 18px;
 		}
-		.hero h1 { font-size: 28px; line-height: 1.25; margin: 0 0 12px; color: #0f172a; }
-		.hero p { font-size: 15px; line-height: 1.7; color: #475569; margin: 0 0 20px; max-width: 640px; }
-		.cta-row { display: flex; gap: 10px; flex-wrap: wrap; }
+		h1 {
+			font-size: clamp(30px, 6vw, 46px);
+			line-height: 1.1;
+			letter-spacing: -0.03em;
+			font-weight: 650;
+			margin: 0 0 20px;
+			max-width: 15ch;
+		}
+		.lead {
+			font-size: clamp(15px, 2.2vw, 17px);
+			line-height: 1.65;
+			color: var(--muted);
+			margin: 0 0 34px;
+			max-width: 46ch;
+		}
+		.cta { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 		.btn {
 			display: inline-flex;
 			align-items: center;
 			justify-content: center;
-			min-height: 46px;
-			padding: 12px 18px;
-			border-radius: 9px;
-			font-size: 14px;
+			height: 48px;
+			padding: 0 22px;
+			border-radius: 10px;
+			font-size: 14.5px;
 			font-weight: 600;
 			text-decoration: none;
 			border: 1px solid transparent;
-			transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease, transform .12s ease;
+			transition: background-color .15s ease, border-color .15s ease, transform .12s ease;
 		}
 		.btn:active { transform: scale(.98); }
-		.btn.primary { background: #2563eb; color: #fff; }
-		.btn.primary:hover { background: #1d4ed8; }
-		.btn.ghost { background: #fff; color: #0f172a; border-color: #cbd5e1; }
-		.btn.ghost:hover { background: #f8fafc; border-color: #94a3b8; }
-		.btn:focus-visible { outline: 3px solid rgba(37,99,235,.35); outline-offset: 2px; }
-		.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
-		.feature h3 { font-size: 14px; margin: 0 0 6px; color: #0f172a; }
-		.feature p { font-size: 13px; line-height: 1.65; color: #475569; margin: 0; }
-		.feature .icon {
-			width: 34px; height: 34px;
-			display: grid; place-items: center;
-			border-radius: 9px;
-			background: #dbeafe;
-			color: #1d4ed8;
-			font-size: 17px;
-			font-weight: 700;
-			margin-bottom: 10px;
+		.btn-primary { background: var(--ink); color: #fff; }
+		.btn-primary:hover { background: #1d2a3f; }
+		.btn-ghost { background: #fff; color: var(--ink); border-color: var(--line); }
+		.btn-ghost:hover { border-color: #c8d1dc; }
+		.btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+		.points {
+			display: grid;
+			grid-template-columns: repeat(3, 1fr);
+			gap: 28px;
+			border-top: 1px solid var(--line);
+			margin-top: clamp(52px, 11vh, 92px);
+			padding-top: 26px;
 		}
-		.steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; counter-reset: step; }
-		.steps li { position: relative; padding-left: 40px; font-size: 13px; line-height: 1.6; color: #475569; }
-		.steps li b { display: block; color: #0f172a; font-size: 13.5px; margin-bottom: 3px; }
-		.steps li::before {
-			counter-increment: step;
-			content: counter(step);
-			position: absolute; left: 0; top: 0;
-			width: 28px; height: 28px;
-			display: grid; place-items: center;
-			border-radius: 50%;
-			background: #0f172a; color: #fff;
-			font-size: 12.5px; font-weight: 700;
+		.points h2 {
+			font-size: 12px;
+			font-weight: 600;
+			letter-spacing: 0.01em;
+			margin: 0 0 6px;
 		}
-		.note { font-size: 12.5px; color: #64748b; margin: 12px 0 0; }
-		.demo-box { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
-		.demo-box p { margin: 0; font-size: 13px; color: #475569; }
-		.price-list { margin: 0 0 14px; padding: 0; list-style: none; }
-		.price-list li { position: relative; padding-left: 22px; font-size: 13.5px; line-height: 1.8; color: #475569; }
-		.price-list li::before { content: "✓"; position: absolute; left: 0; color: #0f766e; font-weight: 700; }
-		.price-line { font-size: 13.5px; color: #0f172a; margin: 0 0 14px; }
-		.price-line b { font-size: 17px; }
-		details { border-top: 1px solid #f1f5f9; padding: 10px 0; }
-		details:first-of-type { border-top: none; padding-top: 0; }
-		summary { cursor: pointer; font-size: 13.5px; font-weight: 600; color: #0f172a; list-style: none; display: flex; justify-content: space-between; gap: 10px; }
-		summary::-webkit-details-marker { display: none; }
-		summary::after { content: "+"; color: #64748b; font-weight: 700; }
-		details[open] summary::after { content: "–"; }
-		details p { margin: 8px 0 0; font-size: 13px; line-height: 1.65; color: #475569; }
-		.foot { font-size: 11.5px; color: #94a3b8; margin-top: 18px; text-align: center; }
-		.foot a { color: #64748b; }
-		@media (max-width: 720px) {
-			body { margin: 16px auto; }
-			.hero { padding: 22px 18px; }
-			.hero h1 { font-size: 23px; }
-			.grid-2 { grid-template-columns: 1fr; }
-			.steps { grid-template-columns: 1fr; }
-			.cta-row .btn { flex: 1; }
+		.points p { font-size: 13.5px; line-height: 1.6; color: var(--muted); margin: 0; }
+		.foot {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 6px 14px;
+			justify-content: space-between;
+			font-size: 12.5px;
+			color: var(--muted);
+			border-top: 1px solid var(--line);
+			margin-top: clamp(48px, 10vh, 84px);
+			padding-top: 18px;
 		}
-		@media (prefers-reduced-motion: reduce) {
-			* { animation: none !important; transition: none !important; }
+		.foot a { color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--line); }
+		.foot a:hover { border-color: currentColor; }
+		@media (max-width: 620px) {
+			.points { grid-template-columns: 1fr; gap: 20px; }
+			.cta .btn { flex: 1 1 100%; }
+		}
+		@media (prefers-reduced-motion: no-preference) {
+			.wrap { animation: rise .5s cubic-bezier(.22, 1, .36, 1) both; }
+			@keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 		}
 	</style>
 </head>
 <body>
 	<!--
-		Halaman promo publik.
-		- Ganti nomor WA di semua link wa.me bila perlu.
-		- Harga masih placeholder ("Hubungi via WhatsApp"); isi angka bila sudah ada.
-		- Link demo mengarah ke /r/barber-shop.
+		Halaman promo publik. Ganti nomor WA di link wa.me bila perlu.
+		File statis: setelah diubah, jalankan `docker compose up -d --build`.
 	-->
-	<div class="header">
-		<h1 class="brand">UMKM Dynamic QR Manager</h1>
-		<span class="pill">Jasa QR &amp; Bio Link</span>
-	</div>
+	<main class="wrap">
+		<div class="top">
+			<div class="brand">UMKM Dynamic QR <span>Manager</span></div>
+			<div>Jasa QR &amp; bio link</div>
+		</div>
 
-	<div class="card hero">
-		<span class="eyebrow">Untuk UMKM, toko, dan lapak online</span>
-		<h1>QR yang sudah dicetak tidak pernah basi.</h1>
-		<p>
-			Satu QR untuk review Google Maps, order WhatsApp, katalog, atau halaman bio.
-			Mau ganti tujuannya? Cukup dari dashboard — QR di meja, banner, dan kemasan tetap sama.
+		<p class="kicker">Untuk UMKM dan lapak online</p>
+		<h1>Cetak QR sekali, isinya bisa diganti kapan saja.</h1>
+		<p class="lead">
+			Satu QR untuk WhatsApp, Google Maps, katalog, atau halaman bio.
+			Ganti tujuannya dari dashboard — QR di meja dan banner tetap sama.
 		</p>
-		<div class="cta-row">
-			<a class="btn primary" href="https://wa.me/6282217739814?text=Halo%2C%20saya%20mau%20tanya%20soal%20QR%20dinamis%20untuk%20usaha%20saya." rel="noopener noreferrer">Order via WhatsApp</a>
-			<a class="btn ghost" href="/r/barber-shop">Lihat demo halaman bio</a>
+		<div class="cta">
+			<a class="btn btn-primary" href="https://wa.me/6282217739814?text=Halo%2C%20saya%20mau%20tanya%20soal%20QR%20dinamis%20untuk%20usaha%20saya." rel="noopener noreferrer">Tanya via WhatsApp</a>
+			<a class="btn btn-ghost" href="/r/barber-shop">Lihat demo</a>
 		</div>
-	</div>
 
-	<div class="card">
-		<h2>Kenapa QR dinamis?</h2>
-		<div class="grid-2">
-			<div class="feature">
-				<div class="icon">↻</div>
-				<h3>Ganti tujuan tanpa cetak ulang</h3>
-				<p>Dari link Maps ke WhatsApp, atau dari promo lama ke promo baru — QR fisik tidak perlu diganti.</p>
+		<div class="points">
+			<div>
+				<h2>QR custom</h2>
+				<p>Warna, logo, dan caption. Bukan kotak hitam-putih.</p>
 			</div>
-			<div class="feature">
-				<div class="icon">◈</div>
-				<h3>Desain QR yang enak dilihat</h3>
-				<p>Warna, gradasi, logo tengah, bentuk modul, dan caption. Bukan QR hitam-putih yang norak.</p>
+			<div>
+				<h2>Tidak pernah basi</h2>
+				<p>Ganti link tujuan tanpa cetak ulang.</p>
 			</div>
-			<div class="feature">
-				<div class="icon">▤</div>
-				<h3>Halaman bio multi-tombol</h3>
-				<p>Satu halaman berisi nama toko, foto, dan tombol WhatsApp, Maps, katalog, dan sosial media.</p>
-			</div>
-			<div class="feature">
-				<div class="icon">≋</div>
-				<h3>Statistik scan</h3>
-				<p>Lihat jumlah scan harian, perangkat pengunjung, dan barcode mana yang paling ramai.</p>
+			<div>
+				<h2>Bio + statistik</h2>
+				<p>Tombol WA, Maps, katalog. Lihat jumlah scan.</p>
 			</div>
 		</div>
-	</div>
 
-	<div class="card">
-		<h2>Cara kerjanya</h2>
-		<ol class="steps">
-			<li><b>Buat kode &amp; QR</b>Pilih nama kode, tentukan tujuan, lalu unduh QR-nya.</li>
-			<li><b>Cetak &amp; pasang</b>Stiker meja, banner, kemasan, atau kartu nama.</li>
-			<li><b>Isi &amp; ganti kapan saja</b>Ubah tujuan lewat dashboard; QR tetap mengarah ke tempat yang sama.</li>
-		</ol>
-		<p class="note">Belum tahu mau diisi apa? QR bisa dibuat kosong dulu, lalu diisi belakangan — cocok kalau mau cetak banyak sekaligus.</p>
-	</div>
-
-	<div class="card demo-box">
-		<p><b>Coba sendiri.</b> Scan atau buka contoh halaman bio yang sudah jadi.</p>
-		<a class="btn ghost" href="/r/barber-shop">Buka demo</a>
-	</div>
-
-	<div class="card">
-		<h2>Paket UMKM</h2>
-		<ul class="price-list">
-			<li>Setup QR custom + halaman bio</li>
-			<li>Ganti tujuan link tanpa batas</li>
-			<li>Statistik scan &amp; export data</li>
-			<li>Booking QR untuk cetak massal</li>
-		</ul>
-		<p class="price-line">Harga menyesuaikan kebutuhan usaha. <b>Hubungi via WhatsApp</b> untuk penawaran.</p>
-		<a class="btn primary" href="https://wa.me/6282217739814?text=Halo%2C%20saya%20mau%20tanya%20paket%20QR%20untuk%20usaha%20saya." rel="noopener noreferrer">Tanya paket &amp; harga</a>
-	</div>
-
-	<div class="card">
-		<h2>Pertanyaan yang sering muncul</h2>
-		<details>
-			<summary>QR yang sudah dicetak harus diganti?</summary>
-			<p>Tidak. QR mengarah ke alamat tetap milikmu; isi tujuannya yang bisa diganti kapan saja.</p>
-		</details>
-		<details>
-			<summary>Bisa pakai nomor WhatsApp dan link Maps saya sendiri?</summary>
-			<p>Bisa. Nomor, pesan otomatis, link Maps, dan katalog diatur sesuai usaha kamu.</p>
-		</details>
-		<details>
-			<summary>Kalau belum ada isinya, bisa cetak QR dulu?</summary>
-			<p>Bisa. Halaman menampilkan "belum aktif" sampai kamu isi, lalu langsung hidup tanpa ganti QR.</p>
-		</details>
-		<details>
-			<summary>Perlu aplikasi tambahan untuk scan?</summary>
-			<p>Tidak. Pelanggan scan pakai kamera biasa, tanpa install apa pun.</p>
-		</details>
-	</div>
-
-	<div class="foot">UMKM Dynamic QR Manager · <a href="https://wa.me/6282217739814" rel="noopener noreferrer">WhatsApp</a></div>
+		<div class="foot">
+			<span>Harga menyesuaikan usaha.</span>
+			<a href="https://wa.me/6282217739814" rel="noopener noreferrer">+62 822-1773-9814</a>
+		</div>
+	</main>
 </body>
 </html>
