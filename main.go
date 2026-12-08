@@ -59,6 +59,32 @@ var (
 	authFailures = make(map[string]*authFailEntry)
 )
 
+var reservedShortCodes = map[string]bool{
+	"r": true, "qr": true, "avatar": true, "api": true,
+}
+
+func validShortCode(code string) bool {
+	if code == "" || len(code) > 64 || reservedShortCodes[code] {
+		return false
+	}
+	prevDash := true // tolak tanda hubung di awal
+	for i := 0; i < len(code); i++ {
+		c := code[i]
+		switch {
+		case c >= 'a' && c <= 'z', c >= '0' && c <= '9':
+			prevDash = false
+		case c == '-':
+			if prevDash {
+				return false
+			}
+			prevDash = true
+		default:
+			return false
+		}
+	}
+	return !prevDash // tolak tanda hubung di akhir
+}
+
 func normalizeURL(raw string) string {
 	u := strings.TrimSpace(raw)
 	if u == "" {
@@ -797,6 +823,11 @@ func handleCreateLink(w http.ResponseWriter, r *http.Request) {
 	if req.ShortCode == "" {
 		w.WriteHeader(http.StatusBadRequest)
 		_, _ = w.Write([]byte(`{"error":"Short code wajib diisi"}`))
+		return
+	}
+	if !validShortCode(req.ShortCode) {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(`{"error":"Short code hanya huruf kecil, angka, dan tanda hubung (maks 64)"}`))
 		return
 	}
 

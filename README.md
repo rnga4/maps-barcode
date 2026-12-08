@@ -62,6 +62,8 @@ Semua endpoint di bawah Basic Auth (kecuali redirect/QR).
 
 Skema SQLite dibuat dan dimigrasi otomatis saat start.
 
+Short code yang diterima: `^[a-z0-9]+(-[a-z0-9]+)*$`, maksimal 64 karakter, tanpa kata terlarang (`r`, `qr`, `avatar`, `api`).
+
 ## Catatan
 
 - `data/` dan `.env` tidak masuk git — backup sendiri file `database.db` (plus `-wal`/`-shm` saat app berhenti).
