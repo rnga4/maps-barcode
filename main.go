@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/rand"
 	"crypto/subtle"
 	"database/sql"
 	"encoding/base64"
@@ -55,7 +56,7 @@ type authFailEntry struct {
 }
 
 var (
-	authMu      sync.Mutex
+	authMu       sync.Mutex
 	authFailures = make(map[string]*authFailEntry)
 )
 
@@ -83,6 +84,22 @@ func validShortCode(code string) bool {
 		}
 	}
 	return !prevDash // tolak tanda hubung di akhir
+}
+
+// generateShortCode makes a random code for booked QR codes; i/l/o/0/1 are
+// skipped so a printed code stays unambiguous.
+func generateShortCode() (string, error) {
+	const alphabet = "abcdefghjkmnpqrstuvwxyz23456789"
+	buf := make([]byte, 5)
+	if _, err := rand.Read(buf); err != nil {
+		return "", err
+	}
+	out := make([]byte, 0, len(buf)+3)
+	out = append(out, "qr-"...)
+	for _, b := range buf {
+		out = append(out, alphabet[int(b)%len(alphabet)])
+	}
+	return string(out), nil
 }
 
 func normalizeURL(raw string) string {
@@ -511,12 +528,14 @@ var bioTmpl = template.Must(template.New("bio").Parse(`<!DOCTYPE html>
 		<div class="avatar" aria-hidden="true">{{printf "%.1s" .ShortCode}}</div>
 		{{end}}
 		<h1>{{.ShortCode}}</h1>
-		<p class="sub">Pilih tautan tujuan di bawah ini</p>
+		<p class="sub">{{if .Sub}}{{.Sub}}{{else}}Pilih tautan tujuan di bawah ini{{end}}</p>
+		{{if .Items}}
 		<nav class="links">
 			{{range .Items}}
 			<a class="btn" href="{{.URL}}" rel="noopener noreferrer"><span>{{.Label}}</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
 			{{end}}
 		</nav>
+		{{end}}
 		<div class="foot">Powered by UMKM Dynamic QR Manager</div>
 	</main>
 </body>
@@ -559,25 +578,34 @@ func handleRedirect(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	items := []BioItem{}
 	if strings.EqualFold(category, "Bio") {
-		items := parseBioItems(targetURL)
-		if len(items) > 0 {
-			avatarURL := ""
-			if avatar != "" {
-				avatarURL = "/avatar/" + url.PathEscape(code)
-			}
-			w.Header().Set("Content-Type", "text/html; charset=utf-8")
-			_ = bioTmpl.Execute(w, struct {
-				ShortCode string
-				Items     []BioItem
-				AvatarURL string
-			}{
-				ShortCode: code,
-				Items:     items,
-				AvatarURL: avatarURL,
-			})
-			return
+		items = parseBioItems(targetURL)
+	}
+
+	// Booked but not filled yet: keep the printed QR valid and say so.
+	if len(items) > 0 || strings.TrimSpace(targetURL) == "" {
+		avatarURL := ""
+		if avatar != "" {
+			avatarURL = "/avatar/" + url.PathEscape(code)
 		}
+		sub := ""
+		if len(items) == 0 {
+			sub = "Halaman ini belum aktif. Silakan hubungi pemilik usaha."
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_ = bioTmpl.Execute(w, struct {
+			ShortCode string
+			Items     []BioItem
+			AvatarURL string
+			Sub       string
+		}{
+			ShortCode: code,
+			Items:     items,
+			AvatarURL: avatarURL,
+			Sub:       sub,
+		})
+		return
 	}
 
 	http.Redirect(w, r, normalizeURL(targetURL), http.StatusFound)
@@ -826,12 +854,8 @@ func handleCreateLink(w http.ResponseWriter, r *http.Request) {
 	}
 
 	req.ShortCode = strings.TrimSpace(req.ShortCode)
-	if req.ShortCode == "" {
-		w.WriteHeader(http.StatusBadRequest)
-		_, _ = w.Write([]byte(`{"error":"Short code wajib diisi"}`))
-		return
-	}
-	if !validShortCode(req.ShortCode) {
+	autoCode := req.ShortCode == ""
+	if !autoCode && !validShortCode(req.ShortCode) {
 		w.WriteHeader(http.StatusBadRequest)
 		_, _ = w.Write([]byte(`{"error":"Short code hanya huruf kecil, angka, dan tanda hubung (maks 64)"}`))
 		return
@@ -851,15 +875,31 @@ func handleCreateLink(w http.ResponseWriter, r *http.Request) {
 	} else if !strings.EqualFold(req.Category, "Bio") {
 		finalURL = normalizeURL(finalURL)
 	}
+	// Empty finalURL is a booked-but-unfilled QR: allowed on purpose.
 
-	if finalURL == "" {
-		w.WriteHeader(http.StatusBadRequest)
-		_, _ = w.Write([]byte(`{"error":"Target URL / konten wajib diisi"}`))
-		return
+	insert := func(code string) error {
+		_, err := db.Exec("INSERT INTO links (short_code, category, target_url) VALUES (?, ?, ?)", code, req.Category, finalURL)
+		return err
 	}
 
-	_, err := db.Exec("INSERT INTO links (short_code, category, target_url) VALUES (?, ?, ?)", req.ShortCode, req.Category, finalURL)
-	if err != nil {
+	var err error
+	if autoCode {
+		err = fmt.Errorf("tidak bisa membuat kode")
+		for i := 0; i < 5 && req.ShortCode == ""; i++ {
+			var code string
+			if code, err = generateShortCode(); err != nil {
+				break
+			}
+			if err = insert(code); err == nil {
+				req.ShortCode = code
+			} else if !strings.Contains(err.Error(), "UNIQUE") {
+				break
+			}
+		}
+	} else {
+		err = insert(req.ShortCode)
+	}
+	if err != nil || req.ShortCode == "" {
 		log.Printf("handleCreateLink insert error (%s): %v", req.ShortCode, err)
 		w.WriteHeader(http.StatusBadRequest)
 		_, _ = w.Write([]byte(`{"error":"Short code sudah dipakai atau input tidak valid"}`))
@@ -873,6 +913,7 @@ func handleCreateLink(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]string{
+		"short_code":   req.ShortCode,
 		"redirect_url": redirectURL,
 		"qr_code":      qrBase64,
 	})

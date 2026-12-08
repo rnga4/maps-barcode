@@ -393,8 +393,14 @@
 				</select>
 
 				<label>Short Code (Nama Path):</label>
-				<input type="text" id="short_code" placeholder="contoh: rating-toko" autocapitalize="none" autocorrect="off" oninput="sanitizeCodeInput(this)" required>
-				<div class="hint">Huruf kecil, angka, atau tanda hubung (-) tanpa spasi.</div>
+				<input type="text" id="short_code" placeholder="contoh: rating-toko" autocapitalize="none" autocorrect="off" oninput="sanitizeCodeInput(this)">
+				<div class="hint">Huruf kecil, angka, atau tanda hubung (-) tanpa spasi. Kosongkan untuk kode otomatis.</div>
+
+				<label style="display:flex; align-items:center; gap:8px; margin-top:14px;">
+					<input type="checkbox" id="booking_mode" onchange="toggleFields()" style="width:auto; margin:0;">
+					<span>Booking kosong (isi belakangan)</span>
+				</label>
+				<div class="hint">QR langsung bisa dicetak. Halaman menampilkan "belum aktif" sampai diisi lewat Edit.</div>
 
 				<div id="urlGroup">
 					<label id="urlLabel">Target URL (Link Maps Review / Web):</label>
@@ -985,6 +991,7 @@
 
 		function toggleFields() {
 			const cat = document.getElementById('category').value;
+			const booking = document.getElementById('booking_mode').checked;
 			const urlGroup = document.getElementById('urlGroup');
 			const bioGroup = document.getElementById('bioGroup');
 			const waGroup = document.getElementById('waGroup');
@@ -995,6 +1002,8 @@
 			bioGroup.style.display = 'none';
 			waGroup.style.display = 'none';
 			targetInput.required = false;
+
+			if (booking) return;
 
 			if (cat === 'WhatsApp') {
 				waGroup.style.display = 'block';
@@ -1494,9 +1503,9 @@
 
 			tbody.innerHTML = filtered.map(item => {
 				const safeCode = encodeURIComponent(item.short_code);
-				const displayTarget = item.category === 'Bio'
-					? formatBioSummary(item.target_url)
-					: item.target_url;
+				const displayTarget = !item.target_url
+					? 'Belum diisi'
+					: (item.category === 'Bio' ? formatBioSummary(item.target_url) : item.target_url);
 				const safeTitle = displayTarget.replace(/"/g, '&quot;');
 				return `
 					<tr>
@@ -1656,6 +1665,7 @@
 		document.getElementById('createForm').onsubmit = async (e) => {
 			e.preventDefault();
 			const cat = document.getElementById('category').value;
+			const booking = document.getElementById('booking_mode').checked;
 			const shortCodeVal = document.getElementById('short_code').value.trim();
 			const presetOpts = {
 				fg: document.getElementById('qr_fg').value,
@@ -1670,16 +1680,18 @@
 				caption: document.getElementById('qr_caption').value
 			};
 
-			const targetVal = cat === 'Bio'
-				? collectBioPayload('bioRows')
-				: normalizeUrlClient(document.getElementById('target_url').value);
+			const targetVal = booking
+				? ''
+				: (cat === 'Bio'
+					? collectBioPayload('bioRows')
+					: normalizeUrlClient(document.getElementById('target_url').value));
 
 			const payload = {
 				category: cat,
 				short_code: shortCodeVal,
 				target_url: targetVal,
-				wa_phone: document.getElementById('wa_phone').value,
-				wa_text: document.getElementById('wa_text').value
+				wa_phone: booking ? '' : document.getElementById('wa_phone').value,
+				wa_text: booking ? '' : document.getElementById('wa_text').value
 			};
 
 			const res = await fetch('/api/create', {
@@ -1704,7 +1716,7 @@
 				toggleFields();
 				loadLinks();
 				loadStats();
-				openQrModal(shortCodeVal, presetOpts);
+				openQrModal(data.short_code || shortCodeVal, presetOpts);
 			} else {
 				alert(data.error || 'Gagal menyimpan');
 			}
