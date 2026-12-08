@@ -9,7 +9,7 @@ Dibuat untuk kasus QR review Google Maps, order WhatsApp, katalog digital, dan b
 - **Kategori link**: Google Maps, WhatsApp (auto `wa.me` + pesan, nomor `08` → `62`), Katalog, Bio (halaman multi-tombol), General URL.
 - **Booking QR kosong**: cetak QR dulu, isi belakangan. Halaman menampilkan "belum aktif" (200, bukan 404) sampai diisi lewat Edit; kode bisa diketik atau dibuat otomatis (`qr-xxxxx`).
 - **Halaman bio**: nama toko sebagai judul (fallback ke short code), kartu modern, foto profil (di-resize otomatis), inisial sebagai fallback, dark mode, preview langsung dari dashboard tanpa ikut menghitung scan.
-- **QR custom**: bentuk modul (dots/rounded/pill/square), mata sudut, gradasi 2 warna, logo tengah + bingkai, caption cetak, preset tema. Export PNG 512/1024 dan SVG.
+- **QR custom**: bentuk modul (dots/rounded/pill/square), mata sudut, gradasi 2 warna, logo tengah + bingkai, caption cetak, preset tema. Export PNG 512/1024 dan SVG. Tombol **Pakai di Halaman Publik** menyimpan QR yang sedang tampil ke server, jadi QR di `/` selalu sama dengan dashboard.
 - **Statistik**: scan harian 7/30 hari, total, breakdown perangkat (Android/iOS/Desktop/Other), filter per barcode.
 - **Manajemen**: tabel link + pencarian, edit target tanpa ganti QR, reset statistik, hapus, export CSV.
 - **Keamanan**: HTTP Basic Auth opsional + rate limit (8 percobaan gagal = blokir 5 menit).
@@ -23,7 +23,7 @@ docker compose up -d --build
 
 Dashboard: `http://localhost:8104/admin` — redirect publik: `/r/<kode>`, QR polos: `/qr/<kode>?size=1024`.
 
-Halaman publik `/` adalah pengumuman statis di `static/public/index.html`, terpisah dari dashboard (`static/index.html`). Ubah teks di file itu, lalu rebuild.
+Halaman publik `/` adalah halaman promo di `static/public/index.html`, terpisah dari dashboard (`static/index.html`). QR demo di halaman itu diambil dari `/api/published-qr`; kalau belum pernah disimpan, dipakai `static/public/demo-qr.svg`.
 
 Tanpa Docker:
 
@@ -56,6 +56,8 @@ Semua endpoint di bawah Basic Auth (kecuali redirect/QR).
 | POST | `/api/reset-stats` | Reset scan `{id}` |
 | POST | `/api/delete` | Hapus link `{id}` |
 | POST | `/api/avatar` | Foto profil bio `{id, image}` (JPEG data URL, kosong = hapus) |
+| POST | `/api/publish-qr` | Simpan QR modal dashboard sebagai QR halaman publik `{image}` (PNG data URL) |
+| GET | `/api/published-qr` | QR halaman publik (PNG tersimpan, fallback SVG bawaan) |
 | GET | `/api/config` | Alamat publik (`base_url`) untuk isi QR di dashboard |
 | GET | `/api/export.csv` | Export CSV |
 | GET | `/r/<kode>` | Redirect / halaman bio (publik) |

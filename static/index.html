@@ -365,7 +365,7 @@
 			.btn-action-dd { width: auto; min-height: 34px; font-size: 12px; padding: 6px 12px; }
 			.modal-card .actions {
 				display: grid;
-				grid-template-columns: repeat(3, 1fr);
+				grid-template-columns: repeat(2, 1fr);
 			}
 		}
 
@@ -740,7 +740,9 @@
 				<button type="button" onclick="downloadModalPNG()" class="btn-sm btn-qr" style="padding:10px 8px;">Download PNG</button>
 				<button type="button" onclick="downloadModalSVG()" class="btn-sm btn-svg" style="padding:10px 8px;">Download SVG</button>
 				<button type="button" onclick="downloadServerHD()" class="btn-sm btn-copy" style="padding:10px 8px;">PNG Polos HD</button>
+				<button type="button" onclick="publishQrToPublic()" class="btn-sm btn-copy" style="padding:10px 8px;">Pakai di Halaman Publik</button>
 			</div>
+			<div class="hint" id="publishStatus" style="text-align:center; margin-top:8px;"></div>
 		</div>
 	</div>
 
@@ -1420,6 +1422,7 @@
 				if (typeof presetOpts.caption === 'string') document.getElementById('modal_caption').value = presetOpts.caption;
 			}
 			document.getElementById('modalLogoInfo').innerText = savedLogoImg ? 'Menggunakan logo tersimpan.' : 'Tidak ada logo tengah';
+			document.getElementById('publishStatus').textContent = '';
 			document.getElementById('qrModal').classList.add('open');
 			drawModalQR();
 		}
@@ -1448,6 +1451,26 @@
 		function downloadServerHD() {
 			const sizePx = Number(document.getElementById('modal_size').value) || 1024;
 			window.location.href = `/qr/${encodeURIComponent(activeQrCode)}?size=${sizePx}`;
+		}
+
+		function publishQrToPublic() {
+			if (!activeQrCode) return;
+			const canvas = document.getElementById('qrCanvas');
+			const status = document.getElementById('publishStatus');
+			status.style.color = '#475569';
+			status.textContent = 'Menyimpan ke server...';
+			fetch('/api/publish-qr', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ image: canvas.toDataURL('image/png') })
+			}).then(async (res) => {
+				if (!res.ok) throw new Error(await res.text());
+				status.style.color = '#047857';
+				status.textContent = 'Tersimpan. Halaman publik sekarang memakai QR ini.';
+			}).catch(() => {
+				status.style.color = '#b91c1c';
+				status.textContent = 'Gagal menyimpan. Coba lagi.';
+			});
 		}
 
 		function downloadModalSVG() {

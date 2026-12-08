@@ -287,6 +287,13 @@ func ensureSchema(db *sql.DB) error {
 	_, _ = db.Exec(`CREATE INDEX IF NOT EXISTS idx_scan_logs_date ON scan_logs(scan_date);`)
 	_, _ = db.Exec(`CREATE INDEX IF NOT EXISTS idx_scan_logs_code ON scan_logs(short_code);`)
 
+	if _, err := db.Exec(`CREATE TABLE IF NOT EXISTS settings (
+		key TEXT PRIMARY KEY,
+		value TEXT NOT NULL
+	);`); err != nil {
+		return err
+	}
+
 	rows, err := db.Query(`PRAGMA table_info(links)`)
 	if err != nil {
 		return err
@@ -374,7 +381,6 @@ func main() {
 		w.Header().Set("Cache-Control", "no-cache")
 		http.ServeFile(w, r, "./static/public/index.html")
 	})
-	http.Handle("/public/", http.StripPrefix("/public/", http.FileServer(http.Dir("./static/public"))))
 	http.HandleFunc("/api/links", basicAuth(handleListLinks))
 	http.HandleFunc("/api/stats", basicAuth(handleStats))
 	http.HandleFunc("/api/create", basicAuth(handleCreateLink))
@@ -383,6 +389,8 @@ func main() {
 	http.HandleFunc("/api/reset-stats", basicAuth(handleResetStats))
 	http.HandleFunc("/api/export.csv", basicAuth(handleExportCSV))
 	http.HandleFunc("/api/avatar", basicAuth(handleSetAvatar))
+	http.HandleFunc("/api/publish-qr", basicAuth(handlePublishQR))
+	http.HandleFunc("/api/published-qr", handlePublishedQR)
 	http.HandleFunc("/api/config", basicAuth(handleConfig))
 
 	// Public redirect, bio page, QR, and favicon routes
@@ -713,6 +721,76 @@ func handleSetAvatar(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	_, _ = w.Write([]byte(`{"status":"saved"}`))
+}
+
+// Publishes the QR rendered in the dashboard so the public page shows exactly
+// the same colors, logo and caption.
+func handlePublishQR(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	r.Body = http.MaxBytesReader(w, r.Body, 8<<20)
+
+	var req struct {
+		Image string `json:"image"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(`{"error":"Payload tidak valid"}`))
+		return
+	}
+
+	const prefix = "data:image/png;base64,"
+	image := strings.TrimSpace(req.Image)
+	if !strings.HasPrefix(image, prefix) {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(`{"error":"Format QR harus PNG"}`))
+		return
+	}
+
+	raw, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(image, prefix))
+	if err != nil || len(raw) < 8 || raw[0] != 0x89 || raw[1] != 'P' || raw[2] != 'N' || raw[3] != 'G' {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(`{"error":"File QR tidak valid"}`))
+		return
+	}
+	if len(raw) > 5<<20 {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(`{"error":"QR terlalu besar (maks 5 MB)"}`))
+		return
+	}
+
+	if _, err := db.Exec(`INSERT INTO settings (key, value) VALUES ('public_qr_png', ?)
+		ON CONFLICT(key) DO UPDATE SET value = excluded.value`, base64.StdEncoding.EncodeToString(raw)); err != nil {
+		log.Printf("handlePublishQR save error: %v", err)
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	_, _ = w.Write([]byte(`{"status":"saved"}`))
+}
+
+// Public: last published QR, or the bundled default when none was saved yet.
+func handlePublishedQR(w http.ResponseWriter, r *http.Request) {
+	var value string
+	w.Header().Set("Cache-Control", "no-cache")
+	if err := db.QueryRow(`SELECT value FROM settings WHERE key = 'public_qr_png'`).Scan(&value); err != nil {
+		http.ServeFile(w, r, "./static/public/demo-qr.svg")
+		return
+	}
+
+	raw, err := base64.StdEncoding.DecodeString(value)
+	if err != nil {
+		http.ServeFile(w, r, "./static/public/demo-qr.svg")
+		return
+	}
+
+	w.Header().Set("Content-Type", "image/png")
+	w.Header().Set("Content-Length", fmt.Sprint(len(raw)))
+	_, _ = w.Write(raw)
 }
 
 func handleDownloadQR(w http.ResponseWriter, r *http.Request) {
