@@ -7,6 +7,7 @@ Dibuat untuk kasus QR review Google Maps, order WhatsApp, katalog digital, dan b
 ## Fitur
 
 - **Kategori link**: Google Maps, WhatsApp (auto `wa.me` + pesan, nomor `08` → `62`), Katalog, Bio (halaman multi-tombol), General URL.
+- **Halaman bio**: kartu modern, foto profil (di-resize otomatis), inisial kode sebagai fallback, dark mode, preview langsung dari dashboard tanpa ikut menghitung scan.
 - **QR custom**: bentuk modul (dots/rounded/pill/square), mata sudut, gradasi 2 warna, logo tengah + bingkai, caption cetak, preset tema. Export PNG 512/1024 dan SVG.
 - **Statistik**: scan harian 7/30 hari, total, breakdown perangkat (Android/iOS/Desktop/Other), filter per barcode.
 - **Manajemen**: tabel link + pencarian, edit target tanpa ganti QR, reset statistik, hapus, export CSV.
@@ -50,9 +51,12 @@ Semua endpoint di bawah Basic Auth (kecuali redirect/QR).
 | POST | `/api/update` | Ganti target `{id, target_url}` |
 | POST | `/api/reset-stats` | Reset scan `{id}` |
 | POST | `/api/delete` | Hapus link `{id}` |
+| POST | `/api/avatar` | Foto profil bio `{id, image}` (JPEG data URL, kosong = hapus) |
 | GET | `/api/export.csv` | Export CSV |
 | GET | `/r/<kode>` | Redirect / halaman bio (publik) |
+| GET | `/r/<kode>?preview=1` | Halaman bio tanpa mencatat scan (untuk preview) |
 | GET | `/qr/<kode>` | PNG QR polos (publik) |
+| GET | `/avatar/<kode>` | Foto profil halaman bio (publik) |
 
 Skema SQLite dibuat dan dimigrasi otomatis saat start.
 

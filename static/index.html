@@ -564,6 +564,24 @@
 				<button type="button" class="btn-add-bio" onclick="addBioRow('editBioRows')">+ Tambah Tombol</button>
 			</div>
 
+			<div id="editAvatarGroup" style="display:none;">
+				<label>Foto Profil Halaman Bio:</label>
+				<div style="display:flex; gap:12px; align-items:flex-start; margin-top:6px;">
+					<img id="editAvatarThumb" alt="" width="56" height="56" style="width:56px; height:56px; border-radius:50%; object-fit:cover; background:#e2e8f0; flex-shrink:0;">
+					<div style="flex:1; min-width:0;">
+						<input type="file" id="editAvatarFile" accept="image/*">
+						<div class="hint">Otomatis dipotong persegi &amp; diperkecil. Kosong = pakai inisial kode.</div>
+					</div>
+					<button type="button" class="btn-sm btn-del" onclick="clearAvatar()" style="flex-shrink:0;">Hapus</button>
+				</div>
+			</div>
+
+			<div id="editPreviewWrap" style="display:none;">
+				<label style="margin-top:0;">Preview Halaman:</label>
+				<iframe id="editPreviewFrame" title="Preview halaman bio" style="width:100%; height:440px; border:1px solid #e2e8f0; border-radius:12px; margin-top:6px; background:#f1f5f9;"></iframe>
+				<div class="hint">Preview memakai data tersimpan dan tidak dihitung sebagai scan.</div>
+			</div>
+
 			<button type="button" class="primary" onclick="saveEditedLink()">Simpan Perubahan</button>
 		</div>
 	</div>
@@ -701,6 +719,7 @@
 		let savedLogoDataUrl = '';
 		let editingLinkId = 0;
 		let editingLinkCategory = '';
+		let editingLinkCode = '';
 		let openMenuTrigger = null;
 
 		function closeActionMenu() {
@@ -1515,14 +1534,19 @@
 			if (!item) return;
 			editingLinkId = item.id;
 			editingLinkCategory = item.category;
+			editingLinkCode = item.short_code;
 			document.getElementById('editModalTitle').innerText = `Edit /r/${item.short_code}`;
 
 			const singleGroup = document.getElementById('editSingleGroup');
 			const bioGroup = document.getElementById('editBioGroup');
+			const avatarGroup = document.getElementById('editAvatarGroup');
+			const previewWrap = document.getElementById('editPreviewWrap');
 
 			if (item.category === 'Bio') {
 				singleGroup.style.display = 'none';
 				bioGroup.style.display = 'block';
+				avatarGroup.style.display = 'block';
+				previewWrap.style.display = 'block';
 				const container = document.getElementById('editBioRows');
 				container.innerHTML = '';
 				const parsed = parseBioItemsClient(item.target_url);
@@ -1531,8 +1555,11 @@
 				} else {
 					parsed.forEach(btn => addBioRow('editBioRows', btn.label, btn.url));
 				}
+				refreshEditPreview();
 			} else {
 				bioGroup.style.display = 'none';
+				avatarGroup.style.display = 'none';
+				previewWrap.style.display = 'none';
 				singleGroup.style.display = 'block';
 				document.getElementById('edit_target_url').value = item.target_url;
 			}
@@ -1541,9 +1568,64 @@
 
 		function closeEditModal() {
 			document.getElementById('editModal').classList.remove('open');
+			document.getElementById('editPreviewFrame').src = 'about:blank';
 			editingLinkId = 0;
 			editingLinkCategory = '';
+			editingLinkCode = '';
 		}
+
+		function refreshEditPreview() {
+			if (!editingLinkCode) return;
+			const img = document.getElementById('editAvatarThumb');
+			img.onerror = () => img.removeAttribute('src');
+			img.src = `/avatar/${encodeURIComponent(editingLinkCode)}?v=${Date.now()}`;
+			const frame = document.getElementById('editPreviewFrame');
+			frame.src = `/r/${encodeURIComponent(editingLinkCode)}?preview=1&v=${Date.now()}`;
+		}
+
+		function resizeToSquareJpeg(file, size, cb) {
+			const reader = new FileReader();
+			reader.onload = () => {
+				const img = new Image();
+				img.onload = () => {
+					const canvas = document.createElement('canvas');
+					canvas.width = canvas.height = size;
+					const ctx = canvas.getContext('2d');
+					const side = Math.min(img.width, img.height);
+					ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size);
+					cb(canvas.toDataURL('image/jpeg', 0.85));
+				};
+				img.onerror = () => alert('File gambar tidak bisa dibaca.');
+				img.src = reader.result;
+			};
+			reader.readAsDataURL(file);
+		}
+
+		async function saveAvatar(image) {
+			if (!editingLinkId) return;
+			const res = await fetch('/api/avatar', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ id: editingLinkId, image: image })
+			});
+			const data = await res.json().catch(() => ({}));
+			if (!res.ok) {
+				alert(data.error || 'Gagal menyimpan foto profil');
+				return;
+			}
+			refreshEditPreview();
+		}
+
+		function clearAvatar() {
+			return saveAvatar('');
+		}
+
+		document.getElementById('editAvatarFile').addEventListener('change', (e) => {
+			const file = e.target.files[0];
+			e.target.value = '';
+			if (!file || !editingLinkId) return;
+			resizeToSquareJpeg(file, 256, (dataUrl) => saveAvatar(dataUrl));
+		});
 
 		async function saveEditedLink() {
 			if (!editingLinkId) return;

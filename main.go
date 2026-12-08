@@ -265,6 +265,7 @@ func ensureSchema(db *sql.DB) error {
 		{"click_count", `ALTER TABLE links ADD COLUMN click_count INTEGER DEFAULT 0`},
 		{"last_device", `ALTER TABLE links ADD COLUMN last_device TEXT DEFAULT '-'`},
 		{"last_scanned", `ALTER TABLE links ADD COLUMN last_scanned TEXT DEFAULT '-'`},
+		{"avatar", `ALTER TABLE links ADD COLUMN avatar TEXT DEFAULT ''`},
 	}
 
 	for _, m := range migrations {
@@ -323,6 +324,7 @@ func main() {
 	http.HandleFunc("/api/delete", basicAuth(handleDeleteLink))
 	http.HandleFunc("/api/reset-stats", basicAuth(handleResetStats))
 	http.HandleFunc("/api/export.csv", basicAuth(handleExportCSV))
+	http.HandleFunc("/api/avatar", basicAuth(handleSetAvatar))
 
 	// Public redirect, bio page, QR, and favicon routes
 	http.HandleFunc("/favicon.ico", func(w http.ResponseWriter, r *http.Request) {
@@ -330,6 +332,7 @@ func main() {
 	})
 	http.HandleFunc("/r/", handleRedirect)
 	http.HandleFunc("/qr/", handleDownloadQR)
+	http.HandleFunc("/avatar/", handleAvatar)
 
 	port := ":8080"
 	log.Printf("UMKM Dynamic QR Manager running on port %s...", port)
@@ -354,31 +357,131 @@ var bioTmpl = template.Must(template.New("bio").Parse(`<!DOCTYPE html>
 <html lang="id">
 <head>
 	<meta charset="UTF-8">
-	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+	<meta name="theme-color" content="#f9fbfd">
+	<meta name="robots" content="noindex">
 	<title>{{.ShortCode}} — Tautan UMKM</title>
 	<style>
-		* { box-sizing: border-box; }
-		body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f1f5f9; color: #0f172a; margin: 0; padding: 28px 16px; }
-		.wrap { max-width: 440px; margin: 0 auto; background: #fff; border-radius: 16px; padding: 24px 20px; box-shadow: 0 4px 16px rgba(15,23,42,0.08); text-align: center; }
-		h1 { font-size: 20px; margin: 0 0 6px; }
-		p.sub { font-size: 13px; color: #64748b; margin: 0 0 20px; }
-		.btns { display: flex; flex-direction: column; gap: 10px; }
-		a.btn { display: block; padding: 13px 16px; border-radius: 10px; background: #2563eb; color: #fff; text-decoration: none; font-weight: 600; font-size: 14px; transition: background 0.15s ease; }
-		a.btn:hover { background: #1d4ed8; }
-		.foot { margin-top: 20px; font-size: 11px; color: #94a3b8; }
+		:root {
+			--bg: #f9fbfd;
+			--card: #ffffff;
+			--text: #0f172a;
+			--muted: #64748b;
+			--line: #e6ebf2;
+			--accent: #2563eb;
+			--accent-2: #0ea5e9;
+			--shadow: 0 24px 60px -24px rgba(15, 23, 42, 0.28);
+		}
+		* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+		body {
+			margin: 0;
+			min-height: 100dvh;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			padding: max(20px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom));
+			background:
+				radial-gradient(120% 80% at 50% -10%, #ffffff 0%, rgba(255,255,255,0) 55%),
+				linear-gradient(180deg, #f9fbfd 0%, #eef3f9 100%);
+			color: var(--text);
+			font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+			-webkit-font-smoothing: antialiased;
+		}
+		.card {
+			width: 100%;
+			max-width: 420px;
+			background: var(--card);
+			border: 1px solid rgba(226, 232, 240, 0.9);
+			border-radius: 26px;
+			padding: 30px 20px 22px;
+			box-shadow: var(--shadow);
+			text-align: center;
+			animation: rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+		}
+		.avatar {
+			width: 68px;
+			height: 68px;
+			margin: 0 auto 14px;
+			border-radius: 50%;
+			display: grid;
+			place-items: center;
+			background: linear-gradient(140deg, var(--accent), var(--accent-2));
+			color: #fff;
+			font-size: 27px;
+			font-weight: 700;
+			line-height: 1;
+			box-shadow: 0 10px 24px -8px rgba(37, 99, 235, 0.55);
+			object-fit: cover;
+		}
+		h1 { font-size: 21px; line-height: 1.25; margin: 0 0 6px; text-transform: capitalize; overflow-wrap: anywhere; }
+		p.sub { margin: 0 0 22px; color: var(--muted); font-size: 13.5px; }
+		.links { display: flex; flex-direction: column; gap: 10px; }
+		a.btn {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 12px;
+			min-height: 54px;
+			padding: 13px 15px;
+			border: 1px solid var(--line);
+			border-radius: 16px;
+			background: #fff;
+			color: var(--text);
+			text-decoration: none;
+			font-size: 14.5px;
+			font-weight: 600;
+			text-align: left;
+			animation: rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+			transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+		}
+		a.btn span { overflow-wrap: anywhere; }
+		a.btn svg { flex-shrink: 0; color: #94a3b8; transition: color 0.16s ease, transform 0.16s ease; }
+		a.btn:hover { border-color: #c7d6ee; background: #fbfdff; transform: translateY(-1.5px); box-shadow: 0 12px 22px -16px rgba(15, 23, 42, 0.45); }
+		a.btn:hover svg { color: var(--accent); transform: translateX(2px); }
+		a.btn:active { transform: translateY(0); }
+		a.btn:focus-visible { outline: 3px solid rgba(37, 99, 235, 0.35); outline-offset: 2px; }
+		a.btn:nth-child(1) { animation-delay: 0.04s; }
+		a.btn:nth-child(2) { animation-delay: 0.08s; }
+		a.btn:nth-child(3) { animation-delay: 0.12s; }
+		a.btn:nth-child(4) { animation-delay: 0.16s; }
+		a.btn:nth-child(5) { animation-delay: 0.2s; }
+		a.btn:nth-child(n+6) { animation-delay: 0.24s; }
+		.foot { margin-top: 22px; font-size: 11px; color: #94a3b8; }
+		@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+		@media (hover: none) {
+			a.btn:hover { transform: none; box-shadow: none; background: #fff; border-color: var(--line); }
+			a.btn:hover svg { color: #94a3b8; transform: none; }
+		}
+		@media (prefers-color-scheme: dark) {
+			:root { --card: #111a2c; --text: #e6edf7; --muted: #94a3b8; --line: #22304a; --shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.7); }
+			body { background: radial-gradient(120% 80% at 50% -10%, #16233a 0%, rgba(0, 0, 0, 0) 55%), linear-gradient(180deg, #0b1220 0%, #0a0f19 100%); }
+			.card { border-color: #1c2942; }
+			a.btn { background: #0e1728; }
+			a.btn:hover { background: #13203a; border-color: #2d3f5f; }
+			@media (hover: none) { a.btn:hover { background: #0e1728; border-color: var(--line); } }
+			.foot { color: #64748b; }
+		}
+		@media (prefers-reduced-motion: reduce) {
+			* { animation: none !important; transition: none !important; }
+		}
 	</style>
 </head>
 <body>
-	<div class="wrap">
+	<main class="card">
+		{{if .AvatarURL}}
+		<img class="avatar" src="{{.AvatarURL}}" alt="">
+		{{else}}
+		<div class="avatar" aria-hidden="true">{{printf "%.1s" .ShortCode}}</div>
+		{{end}}
 		<h1>{{.ShortCode}}</h1>
 		<p class="sub">Pilih tautan tujuan di bawah ini</p>
-		<div class="btns">
+		<nav class="links">
 			{{range .Items}}
-			<a class="btn" href="{{.URL}}" rel="noopener noreferrer">{{.Label}}</a>
+			<a class="btn" href="{{.URL}}" rel="noopener noreferrer"><span>{{.Label}}</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
 			{{end}}
-		</div>
+		</nav>
 		<div class="foot">Powered by UMKM Dynamic QR Manager</div>
-	</div>
+	</main>
 </body>
 </html>`))
 
@@ -390,48 +493,147 @@ func handleRedirect(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var linkID int
-	var category, targetURL string
-	err := db.QueryRow("SELECT id, category, target_url FROM links WHERE short_code = ?", code).Scan(&linkID, &category, &targetURL)
+	var category, targetURL, avatar string
+	err := db.QueryRow("SELECT id, category, target_url, avatar FROM links WHERE short_code = ?", code).Scan(&linkID, &category, &targetURL, &avatar)
 	if err != nil {
 		http.Error(w, "Link tidak ditemukan atau sudah dihapus", http.StatusNotFound)
 		return
 	}
 
-	device := detectDevice(r.UserAgent())
-	nowTime := time.Now()
-	nowStr := nowTime.Format("2006-01-02 15:04")
-	scanDate := nowTime.Format("2006-01-02")
+	// Preview from the dashboard must not inflate scan statistics.
+	if r.URL.Query().Get("preview") != "1" {
+		device := detectDevice(r.UserAgent())
+		nowTime := time.Now()
+		nowStr := nowTime.Format("2006-01-02 15:04")
+		scanDate := nowTime.Format("2006-01-02")
 
-	if _, err := db.Exec(
-		"UPDATE links SET click_count = click_count + 1, last_device = ?, last_scanned = ? WHERE id = ?",
-		device, nowStr, linkID,
-	); err != nil {
-		log.Printf("gagal update statistik %s: %v", code, err)
-	}
+		if _, err := db.Exec(
+			"UPDATE links SET click_count = click_count + 1, last_device = ?, last_scanned = ? WHERE id = ?",
+			device, nowStr, linkID,
+		); err != nil {
+			log.Printf("gagal update statistik %s: %v", code, err)
+		}
 
-	if _, err := db.Exec(
-		"INSERT INTO scan_logs (link_id, short_code, device, scan_date) VALUES (?, ?, ?, ?)",
-		linkID, code, device, scanDate,
-	); err != nil {
-		log.Printf("gagal insert scan_log %s: %v", code, err)
+		if _, err := db.Exec(
+			"INSERT INTO scan_logs (link_id, short_code, device, scan_date) VALUES (?, ?, ?, ?)",
+			linkID, code, device, scanDate,
+		); err != nil {
+			log.Printf("gagal insert scan_log %s: %v", code, err)
+		}
 	}
 
 	if strings.EqualFold(category, "Bio") {
 		items := parseBioItems(targetURL)
 		if len(items) > 0 {
+			avatarURL := ""
+			if avatar != "" {
+				avatarURL = "/avatar/" + url.PathEscape(code)
+			}
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			_ = bioTmpl.Execute(w, struct {
 				ShortCode string
 				Items     []BioItem
+				AvatarURL string
 			}{
 				ShortCode: code,
 				Items:     items,
+				AvatarURL: avatarURL,
 			})
 			return
 		}
 	}
 
 	http.Redirect(w, r, normalizeURL(targetURL), http.StatusFound)
+}
+
+func handleAvatar(w http.ResponseWriter, r *http.Request) {
+	code := strings.TrimPrefix(r.URL.Path, "/avatar/")
+	if code == "" {
+		http.NotFound(w, r)
+		return
+	}
+
+	var avatar string
+	if err := db.QueryRow("SELECT avatar FROM links WHERE short_code = ?", code).Scan(&avatar); err != nil || avatar == "" {
+		http.NotFound(w, r)
+		return
+	}
+
+	raw, err := base64.StdEncoding.DecodeString(avatar)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+
+	w.Header().Set("Content-Type", "image/jpeg")
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write(raw)
+}
+
+func handleSetAvatar(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	r.Body = http.MaxBytesReader(w, r.Body, 2<<20)
+
+	var req struct {
+		ID    int    `json:"id"`
+		Image string `json:"image"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.ID == 0 {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(`{"error":"Payload tidak valid"}`))
+		return
+	}
+
+	var category string
+	if err := db.QueryRow("SELECT category FROM links WHERE id = ?", req.ID).Scan(&category); err != nil || !strings.EqualFold(category, "Bio") {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(`{"error":"Foto profil hanya untuk halaman Bio"}`))
+		return
+	}
+
+	image := strings.TrimSpace(req.Image)
+	if image == "" {
+		if _, err := db.Exec("UPDATE links SET avatar = '' WHERE id = ?", req.ID); err != nil {
+			log.Printf("handleSetAvatar clear error: %v", err)
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"status":"cleared"}`))
+		return
+	}
+
+	const prefix = "data:image/jpeg;base64,"
+	if !strings.HasPrefix(image, prefix) {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(`{"error":"Format foto harus JPEG"}`))
+		return
+	}
+
+	raw, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(image, prefix))
+	if err != nil || len(raw) < 4 || raw[0] != 0xFF || raw[1] != 0xD8 || raw[2] != 0xFF {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(`{"error":"File foto tidak valid"}`))
+		return
+	}
+	if len(raw) > 512<<10 {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(`{"error":"Foto terlalu besar (maks 512 KB)"}`))
+		return
+	}
+
+	if _, err := db.Exec("UPDATE links SET avatar = ? WHERE id = ?", base64.StdEncoding.EncodeToString(raw), req.ID); err != nil {
+		log.Printf("handleSetAvatar update error: %v", err)
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	_, _ = w.Write([]byte(`{"status":"saved"}`))
 }
 
 func handleDownloadQR(w http.ResponseWriter, r *http.Request) {
