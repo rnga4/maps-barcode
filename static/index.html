@@ -740,8 +740,10 @@
 				<button type="button" onclick="downloadModalPNG()" class="btn-sm btn-qr" style="padding:10px 8px;">Download PNG</button>
 				<button type="button" onclick="downloadModalSVG()" class="btn-sm btn-svg" style="padding:10px 8px;">Download SVG</button>
 				<button type="button" onclick="downloadServerHD()" class="btn-sm btn-copy" style="padding:10px 8px;">PNG Polos HD</button>
+				<button type="button" onclick="saveQrDesignForLink()" class="btn-sm btn-copy" style="padding:10px 8px;">Simpan Desain Link Ini</button>
 				<button type="button" onclick="publishQrToPublic()" class="btn-sm btn-copy" style="padding:10px 8px;">Pakai di Halaman Publik</button>
 			</div>
+			<div class="hint" id="designStatus" style="text-align:center; margin-top:8px;"></div>
 			<div class="hint" id="publishStatus" style="text-align:center; margin-top:8px;"></div>
 		</div>
 	</div>
@@ -761,6 +763,9 @@
 		let activeQrCode = '';
 		let savedLogoImg = null;
 		let savedLogoDataUrl = '';
+		let modalLogoOverride = false;
+		let modalLogoImg = null;
+		let modalLogoDataUrl = '';
 		let editingLinkId = 0;
 		let editingLinkCategory = '';
 		let editingLinkCode = '';
@@ -990,6 +995,9 @@
 		function clearSavedLogo() {
 			savedLogoImg = null;
 			savedLogoDataUrl = '';
+			modalLogoOverride = true;
+			modalLogoImg = null;
+			modalLogoDataUrl = '';
 			try { localStorage.removeItem(LOGO_STORAGE_KEY); } catch (_) {}
 			document.getElementById('qr_logo').value = '';
 			document.getElementById('modal_logo').value = '';
@@ -1021,6 +1029,9 @@
 		function handleModalLogo(input) {
 			readImageFile(input.files[0], true, (img) => {
 				savedLogoImg = img;
+				modalLogoOverride = true;
+				modalLogoImg = img;
+				modalLogoDataUrl = savedLogoDataUrl;
 				document.getElementById('modalLogoInfo').innerText = img ? 'Logo diperbarui.' : 'Tidak ada logo tengah';
 				drawModalQR();
 			});
@@ -1394,8 +1405,8 @@
 				bg: document.getElementById('modal_bg').value,
 				styleMode: document.getElementById('modal_style').value,
 				eyeMode: document.getElementById('modal_eye').value,
-				logoImg: savedLogoImg,
-				logoDataUrl: savedLogoDataUrl,
+				logoImg: modalLogoOverride ? modalLogoImg : savedLogoImg,
+				logoDataUrl: modalLogoOverride ? modalLogoDataUrl : savedLogoDataUrl,
 				logoShape: document.getElementById('modal_logo_shape').value,
 				logoFrame: document.getElementById('modal_logo_frame').value,
 				logoRing: document.getElementById('modal_logo_ring').value,
@@ -1405,26 +1416,71 @@
 			};
 		}
 
+		function applyModalQrOptions(presetOpts, code) {
+			if (!presetOpts) return;
+			if (presetOpts.fg) document.getElementById('modal_fg').value = presetOpts.fg;
+			if (presetOpts.fg2) document.getElementById('modal_fg2').value = presetOpts.fg2;
+			if (typeof presetOpts.useGradient === 'boolean') document.getElementById('modal_gradient').checked = presetOpts.useGradient;
+			if (presetOpts.bg) document.getElementById('modal_bg').value = presetOpts.bg;
+			if (presetOpts.styleMode) document.getElementById('modal_style').value = presetOpts.styleMode;
+			if (presetOpts.eyeMode) document.getElementById('modal_eye').value = presetOpts.eyeMode;
+			if (presetOpts.logoShape) document.getElementById('modal_logo_shape').value = presetOpts.logoShape;
+			if (presetOpts.logoFrame) document.getElementById('modal_logo_frame').value = presetOpts.logoFrame;
+			if (presetOpts.logoRing) document.getElementById('modal_logo_ring').value = presetOpts.logoRing;
+			if (typeof presetOpts.caption === 'string') document.getElementById('modal_caption').value = presetOpts.caption;
+			if (presetOpts.frameColor) document.getElementById('modal_frame_color').value = presetOpts.frameColor;
+			if (typeof presetOpts.logoDataUrl === 'string') {
+				modalLogoOverride = true;
+				modalLogoDataUrl = presetOpts.logoDataUrl;
+				modalLogoImg = null;
+				if (modalLogoDataUrl) {
+					const img = new Image();
+					img.onload = () => {
+						if (activeQrCode !== code) return;
+						modalLogoImg = img;
+						document.getElementById('modalLogoInfo').innerText = 'Menggunakan logo desain tersimpan.';
+						drawModalQR();
+					};
+					img.src = modalLogoDataUrl;
+				}
+			}
+		}
+
 		function openQrModal(code, presetOpts) {
 			activeQrCode = code;
+			modalLogoOverride = false;
+			modalLogoImg = null;
+			modalLogoDataUrl = '';
+			if (!presetOpts) {
+				document.getElementById('modal_fg').value = '#0f172a';
+				document.getElementById('modal_fg2').value = '#2563eb';
+				document.getElementById('modal_gradient').checked = true;
+				document.getElementById('modal_bg').value = '#ffffff';
+				document.getElementById('modal_style').value = 'dots';
+				document.getElementById('modal_eye').value = 'rounded';
+				document.getElementById('modal_logo_shape').value = 'circle';
+				document.getElementById('modal_logo_frame').value = 'ring';
+				document.getElementById('modal_logo_ring').value = '#2563eb';
+				document.getElementById('modal_caption').value = '';
+				document.getElementById('modal_frame_color').value = '#0f172a';
+			}
 			document.getElementById('qrModalTitle').innerText = `/r/${code}`;
 			document.getElementById('qrModalUrl').innerText = `${publicBaseUrl}/r/${code}`;
-			if (presetOpts) {
-				if (presetOpts.fg) document.getElementById('modal_fg').value = presetOpts.fg;
-				if (presetOpts.fg2) document.getElementById('modal_fg2').value = presetOpts.fg2;
-				if (typeof presetOpts.useGradient === 'boolean') document.getElementById('modal_gradient').checked = presetOpts.useGradient;
-				if (presetOpts.bg) document.getElementById('modal_bg').value = presetOpts.bg;
-				if (presetOpts.styleMode) document.getElementById('modal_style').value = presetOpts.styleMode;
-				if (presetOpts.eyeMode) document.getElementById('modal_eye').value = presetOpts.eyeMode;
-				if (presetOpts.logoShape) document.getElementById('modal_logo_shape').value = presetOpts.logoShape;
-				if (presetOpts.logoFrame) document.getElementById('modal_logo_frame').value = presetOpts.logoFrame;
-				if (presetOpts.logoRing) document.getElementById('modal_logo_ring').value = presetOpts.logoRing;
-				if (typeof presetOpts.caption === 'string') document.getElementById('modal_caption').value = presetOpts.caption;
-			}
+			applyModalQrOptions(presetOpts, code);
 			document.getElementById('modalLogoInfo').innerText = savedLogoImg ? 'Menggunakan logo tersimpan.' : 'Tidak ada logo tengah';
 			document.getElementById('publishStatus').textContent = '';
+			document.getElementById('designStatus').textContent = '';
 			document.getElementById('qrModal').classList.add('open');
 			drawModalQR();
+			if (!presetOpts) {
+				fetch('/api/qr-design-settings?code=' + encodeURIComponent(code)).then(async (res) => {
+					if (!res.ok) return;
+					const options = await res.json();
+					if (activeQrCode !== code) return;
+					applyModalQrOptions(options, code);
+					drawModalQR();
+				}).catch(() => {});
+			}
 		}
 
 		function closeQrModal() {
@@ -1453,6 +1509,36 @@
 			window.location.href = `/qr/${encodeURIComponent(activeQrCode)}?size=${sizePx}`;
 		}
 
+		function saveQrDesignForLink() {
+			if (!activeQrCode) return;
+			const status = document.getElementById('designStatus');
+			const options = getCurrentModalQrOptions();
+			const savedOptions = {
+				fg: options.fg, fg2: options.fg2, useGradient: options.useGradient, bg: options.bg,
+				styleMode: options.styleMode, eyeMode: options.eyeMode, logoShape: options.logoShape,
+				logoFrame: options.logoFrame, logoRing: options.logoRing, caption: options.caption,
+				frameColor: options.frameColor, logoDataUrl: options.logoDataUrl || ''
+			};
+			status.style.color = '#475569';
+			status.textContent = 'Menyimpan desain untuk link ini...';
+			fetch('/api/save-qr-design', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({
+					short_code: activeQrCode,
+					image: document.getElementById('qrCanvas').toDataURL('image/png'),
+					options: savedOptions
+				})
+			}).then(async (res) => {
+				if (!res.ok) throw new Error(await res.text());
+				status.style.color = '#047857';
+				status.textContent = 'Desain tersimpan untuk link ini dan tampil di galeri publik.';
+			}).catch(() => {
+				status.style.color = '#b91c1c';
+				status.textContent = 'Gagal menyimpan desain. Coba lagi.';
+			});
+		}
+
 		function publishQrToPublic() {
 			if (!activeQrCode) return;
 			const canvas = document.getElementById('qrCanvas');
@@ -1462,7 +1548,7 @@
 			fetch('/api/publish-qr', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ image: canvas.toDataURL('image/png') })
+				body: JSON.stringify({ image: canvas.toDataURL('image/png'), short_code: activeQrCode })
 			}).then(async (res) => {
 				if (!res.ok) throw new Error(await res.text());
 				status.style.color = '#047857';

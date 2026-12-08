@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"html/template"
+	"image/color"
 	"log"
 	"net"
 	"net/http"
@@ -293,6 +294,14 @@ func ensureSchema(db *sql.DB) error {
 	);`); err != nil {
 		return err
 	}
+	if _, err := db.Exec(`CREATE TABLE IF NOT EXISTS qr_designs (
+		short_code TEXT PRIMARY KEY,
+		image TEXT NOT NULL,
+		options TEXT NOT NULL DEFAULT '{}',
+		updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+	);`); err != nil {
+		return err
+	}
 
 	rows, err := db.Query(`PRAGMA table_info(links)`)
 	if err != nil {
@@ -381,6 +390,7 @@ func main() {
 		w.Header().Set("Cache-Control", "no-cache")
 		http.ServeFile(w, r, "./static/public/index.html")
 	})
+	http.Handle("/public/", http.StripPrefix("/public/", http.FileServer(http.Dir("./static/public"))))
 	http.HandleFunc("/api/links", basicAuth(handleListLinks))
 	http.HandleFunc("/api/stats", basicAuth(handleStats))
 	http.HandleFunc("/api/create", basicAuth(handleCreateLink))
@@ -390,6 +400,10 @@ func main() {
 	http.HandleFunc("/api/export.csv", basicAuth(handleExportCSV))
 	http.HandleFunc("/api/avatar", basicAuth(handleSetAvatar))
 	http.HandleFunc("/api/publish-qr", basicAuth(handlePublishQR))
+	http.HandleFunc("/api/save-qr-design", basicAuth(handleSaveQRDesign))
+	http.HandleFunc("/api/qr-design-settings", basicAuth(handleQRDesignSettings))
+	http.HandleFunc("/api/qr-design", handleQRDesignImage)
+	http.HandleFunc("/api/public-examples", handlePublicQRExamples)
 	http.HandleFunc("/api/published-qr", handlePublishedQR)
 	http.HandleFunc("/api/config", basicAuth(handleConfig))
 
@@ -734,7 +748,8 @@ func handlePublishQR(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 8<<20)
 
 	var req struct {
-		Image string `json:"image"`
+		Image     string `json:"image"`
+		ShortCode string `json:"short_code"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		w.WriteHeader(http.StatusBadRequest)
@@ -762,9 +777,35 @@ func handlePublishQR(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if _, err := db.Exec(`INSERT INTO settings (key, value) VALUES ('public_qr_png', ?)
+	tx, err := db.Begin()
+	if err != nil {
+		log.Printf("handlePublishQR transaction error: %v", err)
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
+	if _, err := tx.Exec(`INSERT INTO settings (key, value) VALUES ('public_qr_png', ?)
 		ON CONFLICT(key) DO UPDATE SET value = excluded.value`, base64.StdEncoding.EncodeToString(raw)); err != nil {
 		log.Printf("handlePublishQR save error: %v", err)
+		_ = tx.Rollback()
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
+	if code := strings.TrimSpace(req.ShortCode); validShortCode(code) {
+		if _, err := tx.Exec(`INSERT INTO settings (key, value) VALUES ('public_qr_code', ?)
+			ON CONFLICT(key) DO UPDATE SET value = excluded.value`, code); err != nil {
+			log.Printf("handlePublishQR code save error: %v", err)
+			_ = tx.Rollback()
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+	} else if _, err := tx.Exec(`DELETE FROM settings WHERE key = 'public_qr_code'`); err != nil {
+		log.Printf("handlePublishQR code cleanup error: %v", err)
+		_ = tx.Rollback()
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
+	if err := tx.Commit(); err != nil {
+		log.Printf("handlePublishQR commit error: %v", err)
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
@@ -773,21 +814,217 @@ func handlePublishQR(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte(`{"status":"saved"}`))
 }
 
-// Public: last published QR, or the bundled default when none was saved yet.
+func handleSaveQRDesign(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 16<<20)
+
+	var req struct {
+		ShortCode string          `json:"short_code"`
+		Image     string          `json:"image"`
+		Options   json.RawMessage `json:"options"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || !validShortCode(req.ShortCode) {
+		http.Error(w, "Payload tidak valid", http.StatusBadRequest)
+		return
+	}
+	const prefix = "data:image/png;base64,"
+	if !strings.HasPrefix(req.Image, prefix) {
+		http.Error(w, "Format QR harus PNG", http.StatusBadRequest)
+		return
+	}
+	raw, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(req.Image, prefix))
+	if err != nil || len(raw) < 8 || len(raw) > 5<<20 || raw[0] != 0x89 || raw[1] != 'P' || raw[2] != 'N' || raw[3] != 'G' {
+		http.Error(w, "File QR tidak valid atau terlalu besar", http.StatusBadRequest)
+		return
+	}
+	if len(req.Options) == 0 {
+		req.Options = json.RawMessage(`{}`)
+	}
+	if len(req.Options) > 8<<20 || !json.Valid(req.Options) {
+		http.Error(w, "Pengaturan desain tidak valid", http.StatusBadRequest)
+		return
+	}
+	var exists int
+	if err := db.QueryRow(`SELECT 1 FROM links WHERE short_code = ?`, req.ShortCode).Scan(&exists); err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	if _, err := db.Exec(`INSERT INTO qr_designs (short_code, image, options, updated_at)
+		VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+		ON CONFLICT(short_code) DO UPDATE SET image = excluded.image, options = excluded.options, updated_at = CURRENT_TIMESTAMP`,
+		req.ShortCode, base64.StdEncoding.EncodeToString(raw), string(req.Options)); err != nil {
+		log.Printf("handleSaveQRDesign save error: %v", err)
+		http.Error(w, "Gagal menyimpan desain QR", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_, _ = w.Write([]byte(`{"status":"saved"}`))
+}
+
+func handleQRDesignSettings(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	code := r.URL.Query().Get("code")
+	if !validShortCode(code) {
+		http.NotFound(w, r)
+		return
+	}
+	var options string
+	if err := db.QueryRow(`SELECT options FROM qr_designs WHERE short_code = ?`, code).Scan(&options); err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	_, _ = w.Write([]byte(options))
+}
+
+func handleQRDesignImage(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	code := r.URL.Query().Get("code")
+	if !validShortCode(code) {
+		http.NotFound(w, r)
+		return
+	}
+	var image string
+	if err := db.QueryRow(`SELECT image FROM qr_designs WHERE short_code = ?`, code).Scan(&image); err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	raw, err := base64.StdEncoding.DecodeString(image)
+	if err != nil {
+		http.Error(w, "File QR rusak", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "image/png")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Length", fmt.Sprint(len(raw)))
+	_, _ = w.Write(raw)
+}
+
+// Public demo QR codes use the current public host for local destinations so
+// they remain valid across local, staging, and production deployments.
+func demoQRCode(r *http.Request, design string) ([]byte, error) {
+	base := strings.TrimRight(buildPublicBaseURL(r), "/")
+	content := ""
+	foreground := color.RGBA{R: 30, G: 64, B: 175, A: 255}
+	background := color.RGBA{R: 255, G: 255, B: 255, A: 255}
+
+	switch design {
+	case "royal":
+		content = base + "/r/barber-shop"
+	case "emerald":
+		content = "https://www.google.com/maps/search/?api=1&query=barbershop+Jakarta"
+		foreground = color.RGBA{R: 5, G: 150, B: 105, A: 255}
+	case "amber":
+		content = "https://www.google.com/search?q=katalog+barbershop+Jakarta"
+		foreground = color.RGBA{R: 217, G: 119, B: 6, A: 255}
+	case "berry":
+		content = "https://wa.me/6282217739814?text=Halo%2C%20saya%20mau%20tanya%20soal%20QR%20dinamis%20untuk%20usaha%20saya."
+		foreground = color.RGBA{R: 190, G: 24, B: 93, A: 255}
+	case "dark":
+		content = base + "/"
+		foreground = color.RGBA{R: 24, G: 24, B: 27, A: 255}
+	default:
+		return nil, fmt.Errorf("desain QR tidak dikenal")
+	}
+
+	code, err := qrcode.New(content, qrcode.High)
+	if err != nil {
+		return nil, err
+	}
+	code.ForegroundColor = foreground
+	code.BackgroundColor = background
+	return code.PNG(768)
+}
+
+func handlePublicQRExamples(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	type publicQRExample struct {
+		ShortCode string `json:"short_code"`
+		Category  string `json:"category"`
+		ImageURL  string `json:"image_url,omitempty"`
+	}
+
+	examples := make([]publicQRExample, 0, 5)
+	publishedCode := ""
+	var publishedImage string
+	if err := db.QueryRow(`SELECT value FROM settings WHERE key = 'public_qr_png'`).Scan(&publishedImage); err == nil && publishedImage != "" {
+		_ = db.QueryRow(`SELECT value FROM settings WHERE key = 'public_qr_code'`).Scan(&publishedCode)
+		publishedExample := publicQRExample{ShortCode: publishedCode, Category: "QR custom", ImageURL: "/api/published-qr"}
+		if publishedCode != "" {
+			_ = db.QueryRow(`SELECT category FROM links WHERE short_code = ?`, publishedCode).Scan(&publishedExample.Category)
+		}
+		examples = append(examples, publishedExample)
+	}
+
+	limit := 5 - len(examples)
+	rows, err := db.Query(`SELECT l.short_code, l.category,
+		CASE WHEN d.short_code IS NULL THEN '' ELSE '/api/qr-design?code=' || l.short_code END
+		FROM links l LEFT JOIN qr_designs d ON d.short_code = l.short_code
+		WHERE TRIM(l.target_url) <> '' AND (? = '' OR l.short_code <> ?)
+		ORDER BY l.id DESC LIMIT ?`, publishedCode, publishedCode, limit)
+	if err != nil {
+		http.Error(w, "Gagal memuat contoh QR", http.StatusInternalServerError)
+		return
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var example publicQRExample
+		if err := rows.Scan(&example.ShortCode, &example.Category, &example.ImageURL); err != nil {
+			http.Error(w, "Gagal membaca contoh QR", http.StatusInternalServerError)
+			return
+		}
+		examples = append(examples, example)
+	}
+	if err := rows.Err(); err != nil {
+		http.Error(w, "Gagal membaca contoh QR", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	_ = json.NewEncoder(w).Encode(examples)
+}
+
+// Public: last published QR, or a generated, scannable default when none was saved yet.
 func handlePublishedQR(w http.ResponseWriter, r *http.Request) {
 	var value string
 	w.Header().Set("Cache-Control", "no-cache")
 	if err := db.QueryRow(`SELECT value FROM settings WHERE key = 'public_qr_png'`).Scan(&value); err != nil {
-		http.ServeFile(w, r, "./static/public/demo-qr.svg")
+		writeFallbackPublishedQR(w, r)
 		return
 	}
 
 	raw, err := base64.StdEncoding.DecodeString(value)
 	if err != nil {
-		http.ServeFile(w, r, "./static/public/demo-qr.svg")
+		writeFallbackPublishedQR(w, r)
 		return
 	}
 
+	w.Header().Set("Content-Type", "image/png")
+	w.Header().Set("Content-Length", fmt.Sprint(len(raw)))
+	_, _ = w.Write(raw)
+}
+
+func writeFallbackPublishedQR(w http.ResponseWriter, r *http.Request) {
+	raw, err := demoQRCode(r, "royal")
+	if err != nil {
+		http.Error(w, "QR demo tidak dapat dibuat", http.StatusInternalServerError)
+		return
+	}
 	w.Header().Set("Content-Type", "image/png")
 	w.Header().Set("Content-Length", fmt.Sprint(len(raw)))
 	_, _ = w.Write(raw)
@@ -1095,11 +1332,16 @@ func handleDeleteLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var code string
+	_ = db.QueryRow("SELECT short_code FROM links WHERE id = ?", req.ID).Scan(&code)
 	_, _ = db.Exec("DELETE FROM scan_logs WHERE link_id = ?", req.ID)
 	if _, err := db.Exec("DELETE FROM links WHERE id = ?", req.ID); err != nil {
 		log.Printf("handleDeleteLink error: %v", err)
 		w.WriteHeader(http.StatusInternalServerError)
 		return
+	}
+	if code != "" {
+		_, _ = db.Exec("DELETE FROM qr_designs WHERE short_code = ?", code)
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_, _ = w.Write([]byte(`{"status":"deleted"}`))

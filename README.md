@@ -23,7 +23,7 @@ docker compose up -d --build
 
 Dashboard: `http://localhost:8104/admin` — redirect publik: `/r/<kode>`, QR polos: `/qr/<kode>?size=1024`.
 
-Halaman publik `/` adalah halaman promo di `static/public/index.html`, terpisah dari dashboard (`static/index.html`). QR demo di halaman itu diambil dari `/api/published-qr`; kalau belum pernah disimpan, dipakai `static/public/demo-qr.svg`.
+Halaman publik `/` adalah halaman promo di `static/public/index.html`, terpisah dari dashboard (`static/index.html`). Galeri menampilkan QR custom yang dipublikasikan dari dashboard sebagai kartu pertama, lalu mengisi kartu lain dari link aktif terbaru. Desain per link disimpan dari modal kustomisasi QR; link tanpa desain tersimpan memakai QR standar. Link booking yang belum diisi tidak ditampilkan.
 
 Tanpa Docker:
 
@@ -45,7 +45,7 @@ CGO_ENABLED=1 go build -o maps-barcode .
 
 ## API
 
-Semua endpoint di bawah Basic Auth (kecuali redirect/QR).
+Semua endpoint di bawah Basic Auth, kecuali endpoint QR publik dan `/api/public-examples`.
 
 | Method | Path | Fungsi |
 |---|---|---|
@@ -56,8 +56,12 @@ Semua endpoint di bawah Basic Auth (kecuali redirect/QR).
 | POST | `/api/reset-stats` | Reset scan `{id}` |
 | POST | `/api/delete` | Hapus link `{id}` |
 | POST | `/api/avatar` | Foto profil bio `{id, image}` (JPEG data URL, kosong = hapus) |
-| POST | `/api/publish-qr` | Simpan QR modal dashboard sebagai QR halaman publik `{image}` (PNG data URL) |
-| GET | `/api/published-qr` | QR halaman publik (PNG tersimpan, fallback SVG bawaan) |
+| POST | `/api/publish-qr` | Simpan QR modal dashboard sebagai QR halaman publik `{image, short_code}` (PNG data URL) |
+| POST | `/api/save-qr-design` | Simpan QR custom dan pengaturannya untuk satu link `{short_code, image, options}` |
+| GET | `/api/qr-design-settings?code=<kode>` | Pengaturan desain link tersimpan (Basic Auth) |
+| GET | `/api/qr-design?code=<kode>` | PNG QR custom tersimpan untuk link (publik) |
+| GET | `/api/published-qr` | QR yang disimpan dari dashboard (PNG tersimpan, fallback QR demo) |
+| GET | `/api/public-examples` | QR custom yang dipublikasikan dan link aktif terbaru untuk galeri publik (maksimal lima) |
 | GET | `/api/config` | Alamat publik (`base_url`) untuk isi QR di dashboard |
 | GET | `/api/export.csv` | Export CSV |
 | GET | `/r/<kode>` | Redirect / halaman bio (publik) |
