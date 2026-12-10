@@ -316,6 +316,7 @@
 					card.dataset.pos = pos;
 					card.tabIndex = pos === 0 ? 0 : -1;
 					card.setAttribute('aria-hidden', pos === 0 ? 'false' : 'true');
+					card.style.visibility = pos === 0 ? 'visible' : 'hidden';
 				});
 				dots.forEach(function (dot, i) {
 					dot.classList.toggle('on', i === current);
@@ -339,8 +340,14 @@
 			}
 
 			function loadExamples(items) {
-				examples = items.slice(0, 5);
+				examples = items || [];
+				deck.innerHTML = '';
+				dotsHost.innerHTML = '';
+				cards = [];
+				dots = [];
+				current = 0;
 				deck.setAttribute('aria-busy', 'false');
+				deck.classList.remove('empty');
 				if (!examples.length) {
 					deck.classList.add('empty');
 					deck.setAttribute('aria-label', 'Belum ada QR aktif di dashboard');
@@ -358,7 +365,8 @@
 					card.className = 'qr-card';
 					card.dataset.pos = String(i);
 					var img = document.createElement('img');
-					img.src = item.image_url || ('/qr/' + encodeURIComponent(item.short_code) + '?size=512');
+					var src = item.image_url || ('/qr/' + encodeURIComponent(item.short_code) + '?size=512');
+					img.src = src + (src.indexOf('?') === -1 ? '?' : '&') + 'v=' + encodeURIComponent(item.updated_at || item.short_code || i);
 					img.alt = 'QR ' + (item.category || 'umum') + (item.short_code ? ' untuk /r/' + item.short_code : ' custom dari dashboard');
 					card.appendChild(img);
 					deck.appendChild(card);

@@ -302,6 +302,21 @@ func ensureSchema(db *sql.DB) error {
 	);`); err != nil {
 		return err
 	}
+	_, _ = db.Exec(`ALTER TABLE qr_designs ADD COLUMN show_public INTEGER DEFAULT 0`)
+	// migrate legacy single published QR -> show_public flag (once)
+	var legacyCode, legacyPNG string
+	_ = db.QueryRow(`SELECT value FROM settings WHERE key='public_qr_code'`).Scan(&legacyCode)
+	_ = db.QueryRow(`SELECT value FROM settings WHERE key='public_qr_png'`).Scan(&legacyPNG)
+	if legacyCode != "" && legacyPNG != "" {
+		var anyPublic int
+		_ = db.QueryRow(`SELECT COUNT(*) FROM qr_designs WHERE show_public = 1`).Scan(&anyPublic)
+		if anyPublic == 0 {
+			_, _ = db.Exec(`INSERT INTO qr_designs (short_code, image, options, show_public, updated_at)
+				VALUES (?, ?, '{}', 1, CURRENT_TIMESTAMP)
+				ON CONFLICT(short_code) DO UPDATE SET show_public = 1`, legacyCode, legacyPNG)
+		}
+		_, _ = db.Exec(`DELETE FROM settings WHERE key IN ('public_qr_code','public_qr_png')`)
+	}
 
 	rows, err := db.Query(`PRAGMA table_info(links)`)
 	if err != nil {
@@ -822,9 +837,10 @@ func handleSaveQRDesign(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 16<<20)
 
 	var req struct {
-		ShortCode string          `json:"short_code"`
-		Image     string          `json:"image"`
-		Options   json.RawMessage `json:"options"`
+		ShortCode  string          `json:"short_code"`
+		Image      string          `json:"image"`
+		Options    json.RawMessage `json:"options"`
+		ShowPublic *bool           `json:"show_public,omitempty"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || !validShortCode(req.ShortCode) {
 		http.Error(w, "Payload tidak valid", http.StatusBadRequest)
@@ -852,10 +868,15 @@ func handleSaveQRDesign(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if _, err := db.Exec(`INSERT INTO qr_designs (short_code, image, options, updated_at)
-		VALUES (?, ?, ?, CURRENT_TIMESTAMP)
-		ON CONFLICT(short_code) DO UPDATE SET image = excluded.image, options = excluded.options, updated_at = CURRENT_TIMESTAMP`,
-		req.ShortCode, base64.StdEncoding.EncodeToString(raw), string(req.Options)); err != nil {
+	showVal := -1
+	if req.ShowPublic != nil {
+		if *req.ShowPublic { showVal = 1 } else { showVal = 0 }
+	}
+	if _, err := db.Exec(`INSERT INTO qr_designs (short_code, image, options, show_public, updated_at)
+		VALUES (?, ?, ?, CASE WHEN ? < 0 THEN 0 ELSE ? END, CURRENT_TIMESTAMP)
+		ON CONFLICT(short_code) DO UPDATE SET image = excluded.image, options = excluded.options,
+		show_public = CASE WHEN ? < 0 THEN qr_designs.show_public ELSE ? END, updated_at = CURRENT_TIMESTAMP`,
+		req.ShortCode, base64.StdEncoding.EncodeToString(raw), string(req.Options), showVal, showVal, showVal, showVal); err != nil {
 		log.Printf("handleSaveQRDesign save error: %v", err)
 		http.Error(w, "Gagal menyimpan desain QR", http.StatusInternalServerError)
 		return
@@ -875,12 +896,18 @@ func handleQRDesignSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var options string
-	if err := db.QueryRow(`SELECT options FROM qr_designs WHERE short_code = ?`, code).Scan(&options); err != nil {
+	var showPublic int
+	if err := db.QueryRow(`SELECT options, show_public FROM qr_designs WHERE short_code = ?`, code).Scan(&options, &showPublic); err != nil {
 		http.NotFound(w, r)
 		return
 	}
+	var m map[string]any
+	if err := json.Unmarshal([]byte(options), &m); err != nil || m == nil {
+		m = map[string]any{}
+	}
+	m["showPublic"] = showPublic == 1
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	_, _ = w.Write([]byte(options))
+	_ = json.NewEncoder(w).Encode(m)
 }
 
 func handleQRDesignImage(w http.ResponseWriter, r *http.Request) {
@@ -955,43 +982,50 @@ func handlePublicQRExamples(w http.ResponseWriter, r *http.Request) {
 		ShortCode string `json:"short_code"`
 		Category  string `json:"category"`
 		ImageURL  string `json:"image_url,omitempty"`
+		UpdatedAt string `json:"updated_at,omitempty"`
 	}
 
-	examples := make([]publicQRExample, 0, 5)
-	publishedCode := ""
-	var publishedImage string
-	if err := db.QueryRow(`SELECT value FROM settings WHERE key = 'public_qr_png'`).Scan(&publishedImage); err == nil && publishedImage != "" {
-		_ = db.QueryRow(`SELECT value FROM settings WHERE key = 'public_qr_code'`).Scan(&publishedCode)
-		publishedExample := publicQRExample{ShortCode: publishedCode, Category: "QR custom", ImageURL: "/api/published-qr"}
-		if publishedCode != "" {
-			_ = db.QueryRow(`SELECT category FROM links WHERE short_code = ?`, publishedCode).Scan(&publishedExample.Category)
-		}
-		examples = append(examples, publishedExample)
-	}
-
-	limit := 5 - len(examples)
-	rows, err := db.Query(`SELECT l.short_code, l.category,
-		CASE WHEN d.short_code IS NULL THEN '' ELSE '/api/qr-design?code=' || l.short_code END
-		FROM links l LEFT JOIN qr_designs d ON d.short_code = l.short_code
-		WHERE TRIM(l.target_url) <> '' AND (? = '' OR l.short_code <> ?)
-		ORDER BY l.id DESC LIMIT ?`, publishedCode, publishedCode, limit)
+	examples := make([]publicQRExample, 0, 8)
+	rows, err := db.Query(`SELECT l.short_code, l.category, d.updated_at
+		FROM qr_designs d JOIN links l ON l.short_code = d.short_code
+		WHERE d.show_public = 1 AND TRIM(l.target_url) <> ''
+		ORDER BY d.updated_at DESC`)
 	if err != nil {
 		http.Error(w, "Gagal memuat contoh QR", http.StatusInternalServerError)
 		return
 	}
 	defer rows.Close()
 
+	seen := map[string]bool{}
 	for rows.Next() {
 		var example publicQRExample
-		if err := rows.Scan(&example.ShortCode, &example.Category, &example.ImageURL); err != nil {
+		if err := rows.Scan(&example.ShortCode, &example.Category, &example.UpdatedAt); err != nil {
 			http.Error(w, "Gagal membaca contoh QR", http.StatusInternalServerError)
 			return
 		}
+		if seen[example.ShortCode] {
+			continue
+		}
+		seen[example.ShortCode] = true
+		example.ImageURL = "/api/qr-design?code=" + example.ShortCode
 		examples = append(examples, example)
 	}
 	if err := rows.Err(); err != nil {
 		http.Error(w, "Gagal membaca contoh QR", http.StatusInternalServerError)
 		return
+	}
+
+	if len(examples) == 0 {
+		// backward compat: legacy single published QR
+		var publishedCode, publishedImage string
+		if err := db.QueryRow(`SELECT value FROM settings WHERE key = 'public_qr_png'`).Scan(&publishedImage); err == nil && publishedImage != "" {
+			_ = db.QueryRow(`SELECT value FROM settings WHERE key = 'public_qr_code'`).Scan(&publishedCode)
+			ex := publicQRExample{ShortCode: publishedCode, Category: "QR custom", ImageURL: "/api/published-qr"}
+			if publishedCode != "" {
+				_ = db.QueryRow(`SELECT category FROM links WHERE short_code = ?`, publishedCode).Scan(&ex.Category)
+			}
+			examples = append(examples, ex)
+		}
 	}
 
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")

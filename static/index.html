@@ -295,15 +295,23 @@
 		.modal-card {
 			background: white;
 			width: 100%;
-			max-width: 480px;
+			max-width: 560px;
 			max-height: 92dvh;
 			overflow-y: auto;
 			border-radius: 12px;
 			padding: 18px;
 			box-shadow: 0 10px 25px rgba(0,0,0,0.22);
 		}
+		#editModal .modal-card { max-width: 760px; }
+		#qrModal .modal-card { max-width: 980px; }
+		.qr-modal-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; align-items: start; margin-top: 6px; }
+		.qr-preview-col { position: sticky; top: 0; }
 		.qr-stage { text-align: center; background: #e2e8f0; padding: 14px; border-radius: 8px; border: 1px dashed #cbd5e1; margin: 12px 0; }
-		.qr-stage canvas { width: 100%; max-width: 230px; height: auto; margin: 0 auto; display: block; border-radius: 6px; }
+		.qr-stage canvas { width: 100%; max-width: 280px; height: auto; margin: 0 auto; display: block; border-radius: 6px; }
+		@media (max-width: 920px) {
+			.qr-modal-grid { grid-template-columns: 1fr; }
+			.qr-preview-col { position: static; }
+		}
 		.hint { font-size: 11px; color: #64748b; margin-top: 4px; }
 		.section-divider { margin-top: 14px; padding-top: 10px; border-top: 1px solid #f1f5f9; }
 
@@ -517,6 +525,7 @@
 							<option value="ring" selected>Ring Border</option>
 							<option value="shadow">Shadow Pop</option>
 							<option value="clean">Clean Pad</option>
+							<option value="none">Tanpa Bingkai</option>
 						</select>
 					</div>
 					<div>
@@ -525,6 +534,19 @@
 					</div>
 				</div>
 
+				<div class="row-2">
+					<div>
+						<label>Bingkai Cetak (Luar):</label>
+						<select id="qr_frame_mode">
+							<option value="none" selected>Tanpa Bingkai</option>
+							<option value="caption">Pakai Bingkai</option>
+						</select>
+					</div>
+					<div>
+						<label>Warna Bingkai Cetak:</label>
+						<input type="color" id="qr_frame_color" value="#0f172a">
+					</div>
+				</div>
 				<label>Teks Bingkai Cetak (Opsional):</label>
 				<input type="text" id="qr_caption" placeholder="contoh: SCAN UNTUK ORDER / REVIEW">
 
@@ -636,115 +658,134 @@
 			</h2>
 			<div style="font-size:12px; color:#475569; word-break:break-all;" id="qrModalUrl"></div>
 
-			<label>Preset Tema Cepat:</label>
-			<div class="preset-bar" id="modalPresetBar"></div>
+			<div class="qr-modal-grid">
+				<div class="qr-options-col">
+					<label>Preset Tema Cepat:</label>
+					<div class="preset-bar" id="modalPresetBar"></div>
 
-			<div class="row-2">
-				<div>
-					<label>Bentuk Modul QR:</label>
-					<select id="modal_style" onchange="drawModalQR()">
-						<option value="dots" selected>Dots (Titik Estetik)</option>
-						<option value="rounded">Rounded (Sudut Halus)</option>
-						<option value="pill">Pill (Bulat Tegas)</option>
-						<option value="square">Square (Klasik)</option>
-					</select>
-				</div>
-				<div>
-					<label>Bentuk Mata Sudut:</label>
-					<select id="modal_eye" onchange="drawModalQR()">
-						<option value="rounded" selected>Rounded Eye</option>
-						<option value="circle">Circle Eye</option>
-						<option value="square">Square Eye</option>
-					</select>
-				</div>
-			</div>
+					<div class="row-2">
+						<div>
+							<label>Bentuk Modul QR:</label>
+							<select id="modal_style" onchange="drawModalQR()">
+								<option value="dots" selected>Dots (Titik Estetik)</option>
+								<option value="rounded">Rounded (Sudut Halus)</option>
+								<option value="pill">Pill (Bulat Tegas)</option>
+								<option value="square">Square (Klasik)</option>
+							</select>
+						</div>
+						<div>
+							<label>Bentuk Mata Sudut:</label>
+							<select id="modal_eye" onchange="drawModalQR()">
+								<option value="rounded" selected>Rounded Eye</option>
+								<option value="circle">Circle Eye</option>
+								<option value="square">Square Eye</option>
+							</select>
+						</div>
+					</div>
 
-			<div class="row-3">
-				<div>
-					<label>Warna Utama:</label>
-					<input type="color" id="modal_fg" value="#0f172a" onchange="drawModalQR()">
-				</div>
-				<div>
-					<label>Gradasi:</label>
-					<input type="color" id="modal_fg2" value="#2563eb" onchange="drawModalQR()">
-				</div>
-				<div>
-					<label>Latar</label>
-					<input type="color" id="modal_bg" value="#ffffff" onchange="drawModalQR()">
-				</div>
-			</div>
-			<div style="margin-top:6px;">
-				<label style="margin-top:4px; display:flex; align-items:center; gap:7px; font-weight:500; cursor:pointer;">
-					<input type="checkbox" id="modal_gradient" checked onchange="drawModalQR()" style="width:auto; margin:0;">
-					Aktifkan gradasi 2 warna pada modul QR
-				</label>
-			</div>
+					<div class="row-3">
+						<div>
+							<label>Warna Utama:</label>
+							<input type="color" id="modal_fg" value="#0f172a" onchange="drawModalQR()">
+						</div>
+						<div>
+							<label>Gradasi:</label>
+							<input type="color" id="modal_fg2" value="#2563eb" onchange="drawModalQR()">
+						</div>
+						<div>
+							<label>Latar</label>
+							<input type="color" id="modal_bg" value="#ffffff" onchange="drawModalQR()">
+						</div>
+					</div>
+					<div style="margin-top:6px;">
+						<label style="margin-top:4px; display:flex; align-items:center; gap:7px; font-weight:500; cursor:pointer;">
+							<input type="checkbox" id="modal_gradient" checked onchange="drawModalQR()" style="width:auto; margin:0;">
+							Aktifkan gradasi 2 warna pada modul QR
+						</label>
+					</div>
 
-			<div class="row-3">
-				<div>
-					<label>Bentuk Logo:</label>
-					<select id="modal_logo_shape" onchange="drawModalQR()">
-						<option value="circle" selected>Bulat (Circle)</option>
-						<option value="rounded">Membulat (Rounded)</option>
-						<option value="square">Kotak (Square)</option>
-					</select>
-				</div>
-				<div>
-					<label>Bingkai Logo:</label>
-					<select id="modal_logo_frame" onchange="drawModalQR()">
-						<option value="ring" selected>Ring Border</option>
-						<option value="shadow">Shadow Pop</option>
-						<option value="clean">Clean Pad</option>
-					</select>
-				</div>
-				<div>
-					<label>Ring</label>
-					<input type="color" id="modal_logo_ring" value="#2563eb" onchange="drawModalQR()">
-				</div>
-			</div>
+					<div class="row-3">
+						<div>
+							<label>Bentuk Logo:</label>
+							<select id="modal_logo_shape" onchange="drawModalQR()">
+								<option value="circle" selected>Bulat (Circle)</option>
+								<option value="rounded">Membulat (Rounded)</option>
+								<option value="square">Kotak (Square)</option>
+							</select>
+						</div>
+						<div>
+							<label>Bingkai Logo:</label>
+							<select id="modal_logo_frame" onchange="drawModalQR()">
+								<option value="ring" selected>Ring Border</option>
+								<option value="shadow">Shadow Pop</option>
+								<option value="clean">Clean Pad</option>
+								<option value="none">Tanpa Bingkai</option>
+							</select>
+						</div>
+						<div>
+							<label>Ring</label>
+							<input type="color" id="modal_logo_ring" value="#2563eb" onchange="drawModalQR()">
+						</div>
+					</div>
 
-			<div class="row-2">
-				<div>
-					<label>Teks Bingkai Cetak:</label>
-					<input type="text" id="modal_caption" placeholder="Kosongkan jika polos" oninput="drawModalQR()">
-				</div>
-				<div>
-					<label>Warna Bingkai Cetak:</label>
-					<input type="color" id="modal_frame_color" value="#0f172a" onchange="drawModalQR()">
-				</div>
-			</div>
+					<div class="row-2">
+						<div>
+							<label>Bingkai Cetak (Luar):</label>
+							<select id="modal_frame_mode" onchange="drawModalQR()">
+								<option value="none">Tanpa Bingkai</option>
+								<option value="caption">Pakai Bingkai</option>
+							</select>
+						</div>
+						<div>
+							<label>Warna Bingkai Cetak:</label>
+							<input type="color" id="modal_frame_color" value="#0f172a" onchange="drawModalQR()">
+						</div>
+					</div>
+					<div>
+						<label>Teks Bingkai Cetak:</label>
+						<input type="text" id="modal_caption" placeholder="Teks di bingkai (opsional)" oninput="drawModalQR()">
+					</div>
 
-			<div class="row-2">
-				<div>
-					<label>Ukuran Export PNG:</label>
-					<select id="modal_size" onchange="drawModalQR()">
-						<option value="1024" selected>1024px (HD Cetak)</option>
-						<option value="512">512px (Standar)</option>
-					</select>
+					<div class="row-2">
+						<div>
+							<label>Ukuran Export PNG:</label>
+							<select id="modal_size" onchange="drawModalQR()">
+								<option value="1024" selected>1024px (HD Cetak)</option>
+								<option value="512">512px (Standar)</option>
+							</select>
+						</div>
+						<div>
+							<label>Logo Tengah:</label>
+							<input type="file" id="modal_logo" accept="image/*" onchange="handleModalLogo(this)">
+						</div>
+					</div>
+					<div style="margin-top:6px; display:flex; justify-content:space-between; align-items:center;">
+						<span class="hint" id="modalLogoInfo">Logo tersimpan otomatis bila tersedia</span>
+						<button type="button" onclick="clearSavedLogo()" class="btn-sm btn-edit" style="padding:4px 8px; min-height:26px; font-size:11px;">Hapus Logo</button>
+					</div>
 				</div>
-				<div>
-					<label>Logo Tengah:</label>
-					<input type="file" id="modal_logo" accept="image/*" onchange="handleModalLogo(this)">
+
+				<div class="qr-preview-col">
+					<div class="qr-stage">
+						<canvas id="qrCanvas" width="1024" height="1024"></canvas>
+					</div>
+
+					<div class="actions" style="justify-content:center; gap:8px;">
+						<button type="button" onclick="downloadModalPNG()" class="btn-sm btn-qr" style="padding:10px 8px;">Download PNG</button>
+						<button type="button" onclick="downloadModalSVG()" class="btn-sm btn-svg" style="padding:10px 8px;">Download SVG</button>
+						<button type="button" onclick="downloadServerHD()" class="btn-sm btn-copy" style="padding:10px 8px;">PNG Polos HD</button>
+						<button type="button" onclick="saveQrDesignForLink()" class="btn-sm btn-copy" style="padding:10px 8px;">Simpan Desain Link Ini</button>
+					</div>
+					<div style="margin-top:10px; display:flex; align-items:center; justify-content:center; gap:10px; padding:10px 12px; border:1px solid #e2e8f0; border-radius:10px; background:#f8fafc;">
+						<label style="margin:0; display:flex; align-items:center; gap:8px; font-weight:600; color:#334155; cursor:pointer;">
+							<input type="checkbox" id="modal_public" onchange="togglePublic(this.checked)" style="width:auto; margin:0;">
+							Tampilkan di Halaman Publik
+						</label>
+						<span id="publishStatus" class="hint" style="margin:0;"></span>
+					</div>
+					<div class="hint" id="designStatus" style="text-align:center; margin-top:8px;"></div>
 				</div>
 			</div>
-			<div style="margin-top:6px; display:flex; justify-content:space-between; align-items:center;">
-				<span class="hint" id="modalLogoInfo">Logo tersimpan otomatis bila tersedia</span>
-				<button type="button" onclick="clearSavedLogo()" class="btn-sm btn-edit" style="padding:4px 8px; min-height:26px; font-size:11px;">Hapus Logo</button>
-			</div>
-
-			<div class="qr-stage">
-				<canvas id="qrCanvas" width="1024" height="1024"></canvas>
-			</div>
-
-			<div class="actions" style="justify-content:center; gap:8px;">
-				<button type="button" onclick="downloadModalPNG()" class="btn-sm btn-qr" style="padding:10px 8px;">Download PNG</button>
-				<button type="button" onclick="downloadModalSVG()" class="btn-sm btn-svg" style="padding:10px 8px;">Download SVG</button>
-				<button type="button" onclick="downloadServerHD()" class="btn-sm btn-copy" style="padding:10px 8px;">PNG Polos HD</button>
-				<button type="button" onclick="saveQrDesignForLink()" class="btn-sm btn-copy" style="padding:10px 8px;">Simpan Desain Link Ini</button>
-				<button type="button" onclick="publishQrToPublic()" class="btn-sm btn-copy" style="padding:10px 8px;">Pakai di Halaman Publik</button>
-			</div>
-			<div class="hint" id="designStatus" style="text-align:center; margin-top:8px;"></div>
-			<div class="hint" id="publishStatus" style="text-align:center; margin-top:8px;"></div>
 		</div>
 	</div>
 
@@ -1113,7 +1154,7 @@
 
 		function drawStyledLogo(ctx, logoImg, qrSize, offsetX, offsetY, bg, shapeMode, frameMode, ringColor) {
 			const badgeSize = Math.floor(qrSize * 0.23);
-			const pad = Math.max(4, Math.floor(badgeSize * 0.12));
+			const pad = frameMode === 'none' ? 0 : Math.max(4, Math.floor(badgeSize * 0.12));
 			const cx = offsetX + qrSize / 2;
 			const cy = offsetY + qrSize / 2;
 
@@ -1124,9 +1165,11 @@
 				ctx.shadowOffsetY = Math.max(3, Math.floor(qrSize * 0.006));
 			}
 
-			ctx.fillStyle = bg;
-			traceLogoShape(ctx, cx, cy, badgeSize + pad * 2, shapeMode || 'circle');
-			ctx.fill();
+			if (frameMode !== 'none') {
+				ctx.fillStyle = bg;
+				traceLogoShape(ctx, cx, cy, badgeSize + pad * 2, shapeMode || 'circle');
+				ctx.fill();
+			}
 
 			ctx.shadowColor = 'transparent';
 
@@ -1219,11 +1262,12 @@
 				logoFrame = 'ring',
 				logoRing = '#2563eb',
 				caption = '',
+				frameMode = 'none',
 				frameColor = '#0f172a'
 			} = opts || {};
 
 			const cleanCaption = (caption || '').trim();
-			const hasFrame = cleanCaption.length > 0;
+			const hasFrame = frameMode === 'caption';
 			const framePad = hasFrame ? Math.floor(sizePx * 0.055) : 0;
 			const footerH = hasFrame ? Math.floor(sizePx * 0.14) : 0;
 			const totalW = sizePx + framePad * 2;
@@ -1241,11 +1285,13 @@
 				drawRoundedRectPath(ctx, framePad, framePad, sizePx, sizePx, Math.floor(sizePx * 0.045));
 				ctx.fill();
 
-				ctx.fillStyle = '#ffffff';
-				ctx.font = `700 ${Math.floor(sizePx * 0.052)}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
-				ctx.textAlign = 'center';
-				ctx.textBaseline = 'middle';
-				ctx.fillText(cleanCaption.slice(0, 34), totalW / 2, framePad + sizePx + footerH / 2);
+				if (cleanCaption) {
+					ctx.fillStyle = '#ffffff';
+					ctx.font = `700 ${Math.floor(sizePx * 0.052)}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+					ctx.textAlign = 'center';
+					ctx.textBaseline = 'middle';
+					ctx.fillText(cleanCaption.slice(0, 34), totalW / 2, framePad + sizePx + footerH / 2);
+				}
 			}
 
 			const qr = buildQrMatrix(text);
@@ -1316,6 +1362,7 @@
 				logoFrame = 'ring',
 				logoRing = '#2563eb',
 				caption = '',
+				frameMode = 'none',
 				frameColor = '#0f172a'
 			} = opts || {};
 
@@ -1325,7 +1372,7 @@
 			const quiet = 4;
 			const total = count + quiet * 2;
 			const cleanCaption = (caption || '').trim();
-			const hasFrame = cleanCaption.length > 0;
+			const hasFrame = frameMode === 'caption';
 			const pad = hasFrame ? 2 : 0;
 			const footer = hasFrame ? 5.2 : 0;
 			const viewW = total + pad * 2;
@@ -1374,7 +1421,7 @@
 			let logoSvg = '';
 			if (logoDataUrl) {
 				const badgeSize = total * 0.23;
-				const badgePad = badgeSize * 0.12;
+				const badgePad = logoFrame === 'none' ? 0 : badgeSize * 0.12;
 				const outerSize = badgeSize + badgePad * 2;
 				const cx = pad + total / 2;
 				const cy = pad + total / 2;
@@ -1386,12 +1433,14 @@
 					? ` stroke="${logoRing}" stroke-width="${(total * 0.008).toFixed(2)}"`
 					: (logoFrame === 'shadow' ? ` stroke="#cbd5e1" stroke-width="${(total * 0.003).toFixed(2)}"` : '');
 
-				logoSvg += `<rect x="${(cx - outerSize / 2).toFixed(2)}" y="${(cy - outerSize / 2).toFixed(2)}" width="${outerSize.toFixed(2)}" height="${outerSize.toFixed(2)}" rx="${rxOuter.toFixed(2)}" fill="${bg}"${strokeAttr}/>`;
+				if (logoFrame !== 'none') {
+					logoSvg += `<rect x="${(cx - outerSize / 2).toFixed(2)}" y="${(cy - outerSize / 2).toFixed(2)}" width="${outerSize.toFixed(2)}" height="${outerSize.toFixed(2)}" rx="${rxOuter.toFixed(2)}" fill="${bg}"${strokeAttr}/>`;
+				}
 				logoSvg += `<image href="${logoDataUrl}" x="${(cx - badgeSize / 2).toFixed(2)}" y="${(cy - badgeSize / 2).toFixed(2)}" width="${badgeSize.toFixed(2)}" height="${badgeSize.toFixed(2)}" preserveAspectRatio="xMidYMid slice" clip-path="url(#logoClip)"/>`;
 			}
 
 			const frameBg = hasFrame
-				? `<rect width="${viewW}" height="${viewH}" fill="${frameColor}"/><rect x="${pad}" y="${pad}" width="${total}" height="${total}" rx="1.6" fill="${bg}"/><text x="${(viewW / 2).toFixed(2)}" y="${(pad + total + footer * 0.62).toFixed(2)}" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-weight="700" font-size="1.9">${escapeXml(cleanCaption.slice(0, 34))}</text>`
+				? `<rect width="${viewW}" height="${viewH}" fill="${frameColor}"/><rect x="${pad}" y="${pad}" width="${total}" height="${total}" rx="1.6" fill="${bg}"/>${cleanCaption ? `<text x="${(viewW / 2).toFixed(2)}" y="${(pad + total + footer * 0.62).toFixed(2)}" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-weight="700" font-size="1.9">${escapeXml(cleanCaption.slice(0, 34))}</text>` : ''}`
 				: `<rect width="${viewW}" height="${viewH}" fill="${bg}"/>`;
 
 			return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${viewW} ${viewH}">${defs ? `<defs>${defs}</defs>` : ''}${frameBg}<g fill="${fgRef}">${shapes}</g>${logoSvg}</svg>`;
@@ -1411,6 +1460,7 @@
 				logoFrame: document.getElementById('modal_logo_frame').value,
 				logoRing: document.getElementById('modal_logo_ring').value,
 				caption: document.getElementById('modal_caption').value,
+				frameMode: document.getElementById('modal_frame_mode').value,
 				frameColor: document.getElementById('modal_frame_color').value,
 				sizePx: Number(document.getElementById('modal_size').value) || 1024
 			};
@@ -1428,6 +1478,8 @@
 			if (presetOpts.logoFrame) document.getElementById('modal_logo_frame').value = presetOpts.logoFrame;
 			if (presetOpts.logoRing) document.getElementById('modal_logo_ring').value = presetOpts.logoRing;
 			if (typeof presetOpts.caption === 'string') document.getElementById('modal_caption').value = presetOpts.caption;
+			if (typeof presetOpts.frameMode === 'string') document.getElementById('modal_frame_mode').value = presetOpts.frameMode;
+			else if (typeof presetOpts.caption === 'string') document.getElementById('modal_frame_mode').value = presetOpts.caption.trim() ? 'caption' : 'none';
 			if (presetOpts.frameColor) document.getElementById('modal_frame_color').value = presetOpts.frameColor;
 			if (typeof presetOpts.logoDataUrl === 'string') {
 				modalLogoOverride = true;
@@ -1446,8 +1498,11 @@
 			}
 		}
 
+		let qrModalReady = false;
+
 		function openQrModal(code, presetOpts) {
 			activeQrCode = code;
+			qrModalReady = false;
 			modalLogoOverride = false;
 			modalLogoImg = null;
 			modalLogoDataUrl = '';
@@ -1462,34 +1517,42 @@
 				document.getElementById('modal_logo_frame').value = 'ring';
 				document.getElementById('modal_logo_ring').value = '#2563eb';
 				document.getElementById('modal_caption').value = '';
+				document.getElementById('modal_frame_mode').value = 'none';
 				document.getElementById('modal_frame_color').value = '#0f172a';
 			}
 			document.getElementById('qrModalTitle').innerText = `/r/${code}`;
 			document.getElementById('qrModalUrl').innerText = `${publicBaseUrl}/r/${code}`;
 			applyModalQrOptions(presetOpts, code);
+			if (presetOpts && typeof presetOpts.frameMode !== 'string') {
+				document.getElementById('modal_frame_mode').value = (document.getElementById('modal_caption').value.trim()) ? 'caption' : 'none';
+			}
 			document.getElementById('modalLogoInfo').innerText = savedLogoImg ? 'Menggunakan logo tersimpan.' : 'Tidak ada logo tengah';
 			document.getElementById('publishStatus').textContent = '';
 			document.getElementById('designStatus').textContent = '';
+			document.getElementById('modal_public').checked = !!(presetOpts && presetOpts.showPublic);
 			document.getElementById('qrModal').classList.add('open');
-			drawModalQR();
-			if (!presetOpts) {
-				fetch('/api/qr-design-settings?code=' + encodeURIComponent(code)).then(async (res) => {
-					if (!res.ok) return;
+			if (presetOpts) { qrModalReady = true; drawModalQR(); }
+			fetch('/api/qr-design-settings?code=' + encodeURIComponent(code), { cache: 'no-store' }).then(async (res) => {
+				if (activeQrCode !== code) return;
+				if (res.ok) {
 					const options = await res.json();
 					if (activeQrCode !== code) return;
-					applyModalQrOptions(options, code);
-					drawModalQR();
-				}).catch(() => {});
-			}
+					if (!presetOpts) applyModalQrOptions(options, code);
+					if (typeof options.showPublic === 'boolean') document.getElementById('modal_public').checked = options.showPublic;
+				}
+				qrModalReady = true;
+				drawModalQR();
+			}).catch(() => { if (activeQrCode === code) { qrModalReady = true; drawModalQR(); } });
 		}
 
 		function closeQrModal() {
 			document.getElementById('qrModal').classList.remove('open');
 			activeQrCode = '';
+			qrModalReady = false;
 		}
 
 		function drawModalQR() {
-			if (!activeQrCode) return;
+			if (!activeQrCode || !qrModalReady) return;
 			const canvas = document.getElementById('qrCanvas');
 			const urlText = `${publicBaseUrl}/r/${activeQrCode}`;
 			renderQrToCanvas(canvas, urlText, getCurrentModalQrOptions());
@@ -1509,54 +1572,60 @@
 			window.location.href = `/qr/${encodeURIComponent(activeQrCode)}?size=${sizePx}`;
 		}
 
-		function saveQrDesignForLink() {
-			if (!activeQrCode) return;
+		function saveQrDesignForLink(showPublic) {
+			if (!activeQrCode) return Promise.resolve(false);
+			if (!qrModalReady) {
+				const status = document.getElementById('designStatus');
+				status.style.color = '#475569';
+				status.textContent = 'Tunggu desain termuat dulu...';
+				return Promise.resolve(false);
+			}
 			const status = document.getElementById('designStatus');
 			const options = getCurrentModalQrOptions();
 			const savedOptions = {
 				fg: options.fg, fg2: options.fg2, useGradient: options.useGradient, bg: options.bg,
 				styleMode: options.styleMode, eyeMode: options.eyeMode, logoShape: options.logoShape,
 				logoFrame: options.logoFrame, logoRing: options.logoRing, caption: options.caption,
-				frameColor: options.frameColor, logoDataUrl: options.logoDataUrl || ''
+				frameMode: options.frameMode, frameColor: options.frameColor, logoDataUrl: options.logoDataUrl || ''
 			};
+			const payload = {
+				short_code: activeQrCode,
+				image: document.getElementById('qrCanvas').toDataURL('image/png'),
+				options: savedOptions
+			};
+			const toggling = typeof showPublic === 'boolean';
+			if (toggling) payload.show_public = showPublic;
 			status.style.color = '#475569';
 			status.textContent = 'Menyimpan desain untuk link ini...';
-			fetch('/api/save-qr-design', {
+			return fetch('/api/save-qr-design', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({
-					short_code: activeQrCode,
-					image: document.getElementById('qrCanvas').toDataURL('image/png'),
-					options: savedOptions
-				})
+				body: JSON.stringify(payload)
 			}).then(async (res) => {
 				if (!res.ok) throw new Error(await res.text());
 				status.style.color = '#047857';
-				status.textContent = 'Desain tersimpan untuk link ini dan tampil di galeri publik.';
+				status.textContent = toggling ? 'Desain tersimpan.' : 'Desain tersimpan untuk link ini.';
+				return true;
 			}).catch(() => {
 				status.style.color = '#b91c1c';
 				status.textContent = 'Gagal menyimpan desain. Coba lagi.';
+				return false;
 			});
 		}
 
-		function publishQrToPublic() {
-			if (!activeQrCode) return;
-			const canvas = document.getElementById('qrCanvas');
+		async function togglePublic(on) {
 			const status = document.getElementById('publishStatus');
 			status.style.color = '#475569';
-			status.textContent = 'Menyimpan ke server...';
-			fetch('/api/publish-qr', {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ image: canvas.toDataURL('image/png'), short_code: activeQrCode })
-			}).then(async (res) => {
-				if (!res.ok) throw new Error(await res.text());
-				status.style.color = '#047857';
-				status.textContent = 'Tersimpan. Halaman publik sekarang memakai QR ini.';
-			}).catch(() => {
+			status.textContent = on ? 'Menampilkan...' : 'Menyembunyikan...';
+			const ok = await saveQrDesignForLink(on);
+			if (ok) {
+				status.style.color = on ? '#047857' : '#64748b';
+				status.textContent = on ? 'Tampil di halaman publik.' : 'Disembunyikan dari halaman publik.';
+			} else {
+				document.getElementById('modal_public').checked = !on;
 				status.style.color = '#b91c1c';
-				status.textContent = 'Gagal menyimpan. Coba lagi.';
-			});
+				status.textContent = 'Gagal mengubah status publik.';
+			}
 		}
 
 		function downloadModalSVG() {
@@ -1824,7 +1893,9 @@
 				logoShape: document.getElementById('logo_shape').value,
 				logoFrame: document.getElementById('logo_frame').value,
 				logoRing: document.getElementById('logo_ring').value,
-				caption: document.getElementById('qr_caption').value
+				caption: document.getElementById('qr_caption').value,
+				frameMode: document.getElementById('qr_frame_mode').value,
+				frameColor: document.getElementById('qr_frame_color').value
 			};
 
 			const targetVal = booking
@@ -1860,6 +1931,8 @@
 				document.getElementById('logo_frame').value = presetOpts.logoFrame;
 				document.getElementById('logo_ring').value = presetOpts.logoRing;
 				document.getElementById('qr_caption').value = presetOpts.caption;
+				document.getElementById('qr_frame_mode').value = presetOpts.frameMode;
+				document.getElementById('qr_frame_color').value = presetOpts.frameColor;
 				resetBioRows();
 				toggleFields();
 				loadLinks();
