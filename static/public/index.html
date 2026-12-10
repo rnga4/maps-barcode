@@ -316,7 +316,7 @@
 					card.dataset.pos = pos;
 					card.tabIndex = pos === 0 ? 0 : -1;
 					card.setAttribute('aria-hidden', pos === 0 ? 'false' : 'true');
-					card.style.visibility = pos === 0 ? 'visible' : 'hidden';
+					card.style.visibility = pos <= 4 ? 'visible' : 'hidden';
 				});
 				dots.forEach(function (dot, i) {
 					dot.classList.toggle('on', i === current);

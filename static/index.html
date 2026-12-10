@@ -1488,9 +1488,16 @@
 				if (modalLogoDataUrl) {
 					const img = new Image();
 					img.onload = () => {
-						if (activeQrCode !== code) return;
+						if (activeQrCode !== code || qrLogoPendingCode !== code) return;
 						modalLogoImg = img;
 						document.getElementById('modalLogoInfo').innerText = 'Menggunakan logo desain tersimpan.';
+						drawModalQR();
+					};
+					img.onerror = () => {
+						if (activeQrCode !== code || qrLogoPendingCode !== code) return;
+						modalLogoImg = null;
+						modalLogoDataUrl = '';
+						document.getElementById('modalLogoInfo').innerText = 'Logo tersimpan gagal dimuat.';
 						drawModalQR();
 					};
 					img.src = modalLogoDataUrl;
@@ -1499,10 +1506,12 @@
 		}
 
 		let qrModalReady = false;
+		let qrLogoPendingCode = '';
 
 		function openQrModal(code, presetOpts) {
 			activeQrCode = code;
 			qrModalReady = false;
+			qrLogoPendingCode = code;
 			modalLogoOverride = false;
 			modalLogoImg = null;
 			modalLogoDataUrl = '';
@@ -1542,7 +1551,12 @@
 				}
 				qrModalReady = true;
 				drawModalQR();
-			}).catch(() => { if (activeQrCode === code) { qrModalReady = true; drawModalQR(); } });
+			}).catch(() => {
+				if (activeQrCode !== code) return;
+				const status = document.getElementById('designStatus');
+				status.style.color = '#b91c1c';
+				status.textContent = 'Gagal memuat desain tersimpan. Coba buka ulang modal.';
+			});
 		}
 
 		function closeQrModal() {
@@ -1559,6 +1573,7 @@
 		}
 
 		function downloadModalPNG() {
+			if (!qrModalReady) { alert('Tunggu desain termuat dulu.'); return; }
 			const opts = getCurrentModalQrOptions();
 			const canvas = document.getElementById('qrCanvas');
 			const a = document.createElement('a');
