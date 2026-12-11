@@ -1647,8 +1647,10 @@
 				status.textContent = on ? 'Tampil di halaman publik.' : 'Disembunyikan dari halaman publik.';
 			} else {
 				document.getElementById('modal_public').checked = !on;
-				status.style.color = '#b91c1c';
-				status.textContent = 'Gagal mengubah status publik.';
+				if (qrModalReady) {
+					status.style.color = '#b91c1c';
+					status.textContent = 'Gagal mengubah status publik.';
+				}
 			}
 		}
 
