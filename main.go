@@ -424,7 +424,9 @@ func main() {
 
 	// Public redirect, bio page, QR, and favicon routes
 	http.HandleFunc("/favicon.ico", func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusNoContent)
+		w.Header().Set("Content-Type", "image/svg+xml; charset=utf-8")
+		w.Header().Set("Cache-Control", "public, max-age=86400")
+		http.ServeFile(w, r, "./static/public/favicon.svg")
 	})
 	http.HandleFunc("/r/", handleRedirect)
 	http.HandleFunc("/qr/", handleDownloadQR)
@@ -456,6 +458,7 @@ var bioTmpl = template.Must(template.New("bio").Parse(`<!DOCTYPE html>
 	<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 	<meta name="theme-color" content="#f9fbfd">
 	<meta name="robots" content="noindex">
+	<link rel="icon" href="/public/favicon.svg" type="image/svg+xml">
 	<title>{{.Title}} — Tautan UMKM</title>
 	<style>
 		:root {
