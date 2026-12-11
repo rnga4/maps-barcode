@@ -1540,7 +1540,16 @@
 			document.getElementById('designStatus').textContent = '';
 			document.getElementById('modal_public').checked = !!(presetOpts && presetOpts.showPublic);
 			document.getElementById('qrModal').classList.add('open');
-			if (presetOpts) { qrModalReady = true; drawModalQR(); }
+			if (presetOpts) {
+				qrModalReady = true;
+				drawModalQR();
+			} else {
+				const c = document.getElementById('qrCanvas');
+				const ctx = c.getContext('2d');
+				ctx.clearRect(0, 0, c.width, c.height);
+				ctx.fillStyle = '#f8fafc';
+				ctx.fillRect(0, 0, c.width, c.height);
+			}
 			fetch('/api/qr-design-settings?code=' + encodeURIComponent(code), { cache: 'no-store' }).then(async (res) => {
 				if (activeQrCode !== code) return;
 				if (res.ok) {
@@ -1644,6 +1653,7 @@
 		}
 
 		function downloadModalSVG() {
+			if (!qrModalReady) { alert('Tunggu desain termuat dulu.'); return; }
 			const opts = getCurrentModalQrOptions();
 			const svg = buildQrSVG(`${publicBaseUrl}/r/${activeQrCode}`, opts);
 			if (!svg) {
