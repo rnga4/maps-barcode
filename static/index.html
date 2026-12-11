@@ -811,6 +811,8 @@
 		let editingLinkCategory = '';
 		let editingLinkCode = '';
 		let openMenuTrigger = null;
+		let qrModalReady = false;
+		let qrLogoPendingCode = '';
 
 		function closeActionMenu() {
 			const menu = document.getElementById('actionMenu');
@@ -1485,33 +1487,38 @@
 				modalLogoOverride = true;
 				modalLogoDataUrl = presetOpts.logoDataUrl;
 				modalLogoImg = null;
+				qrLogoPendingCode = code + '\0' + modalLogoDataUrl;
 				if (modalLogoDataUrl) {
+					const token = qrLogoPendingCode;
 					const img = new Image();
 					img.onload = () => {
-						if (activeQrCode !== code || qrLogoPendingCode !== code) return;
+						if (activeQrCode !== code || qrLogoPendingCode !== token) return;
 						modalLogoImg = img;
+						qrLogoPendingCode = '';
 						document.getElementById('modalLogoInfo').innerText = 'Menggunakan logo desain tersimpan.';
-						drawModalQR();
+						if (qrModalReady) drawModalQR();
+						if (document.getElementById('designStatus').textContent === 'Memuat logo...') document.getElementById('designStatus').textContent = '';
 					};
 					img.onerror = () => {
-						if (activeQrCode !== code || qrLogoPendingCode !== code) return;
+						if (activeQrCode !== code || qrLogoPendingCode !== token) return;
 						modalLogoImg = null;
 						modalLogoDataUrl = '';
+						qrLogoPendingCode = '';
 						document.getElementById('modalLogoInfo').innerText = 'Logo tersimpan gagal dimuat.';
-						drawModalQR();
+						if (qrModalReady) drawModalQR();
+						if (document.getElementById('designStatus').textContent === 'Memuat logo...') document.getElementById('designStatus').textContent = '';
 					};
 					img.src = modalLogoDataUrl;
+				} else {
+					qrLogoPendingCode = '';
 				}
 			}
 		}
 
-		let qrModalReady = false;
-		let qrLogoPendingCode = '';
-
 		function openQrModal(code, presetOpts) {
 			activeQrCode = code;
 			qrModalReady = false;
-			qrLogoPendingCode = code;
+			qrLogoPendingCode = '';
 			modalLogoOverride = false;
 			modalLogoImg = null;
 			modalLogoDataUrl = '';
@@ -1549,6 +1556,13 @@
 				ctx.clearRect(0, 0, c.width, c.height);
 				ctx.fillStyle = '#f8fafc';
 				ctx.fillRect(0, 0, c.width, c.height);
+				ctx.fillStyle = '#94a3b8';
+				ctx.font = '28px sans-serif';
+				ctx.textAlign = 'center';
+				ctx.textBaseline = 'middle';
+				ctx.fillText('Memuat desain...', c.width / 2, c.height / 2);
+				document.getElementById('designStatus').style.color = '#475569';
+				document.getElementById('designStatus').textContent = 'Memuat desain tersimpan...';
 			}
 			fetch('/api/qr-design-settings?code=' + encodeURIComponent(code), { cache: 'no-store' }).then(async (res) => {
 				if (activeQrCode !== code) return;
@@ -1557,11 +1571,21 @@
 					if (activeQrCode !== code) return;
 					if (!presetOpts) applyModalQrOptions(options, code);
 					if (typeof options.showPublic === 'boolean') document.getElementById('modal_public').checked = options.showPublic;
+				} else if (res.status !== 404) {
+					throw new Error('status ' + res.status);
 				}
 				qrModalReady = true;
 				drawModalQR();
+				if (document.getElementById('designStatus').textContent === 'Memuat desain tersimpan...') {
+					document.getElementById('designStatus').textContent = '';
+				}
+				if (qrLogoPendingCode && qrLogoPendingCode.startsWith(code + '\0')) {
+					document.getElementById('designStatus').style.color = '#475569';
+					document.getElementById('designStatus').textContent = 'Memuat logo...';
+				}
 			}).catch(() => {
 				if (activeQrCode !== code) return;
+				if (qrModalReady) return;
 				const status = document.getElementById('designStatus');
 				status.style.color = '#b91c1c';
 				status.textContent = 'Gagal memuat desain tersimpan. Coba buka ulang modal.';
@@ -1572,6 +1596,7 @@
 			document.getElementById('qrModal').classList.remove('open');
 			activeQrCode = '';
 			qrModalReady = false;
+			qrLogoPendingCode = '';
 		}
 
 		function drawModalQR() {
@@ -1598,7 +1623,7 @@
 
 		function saveQrDesignForLink(showPublic) {
 			if (!activeQrCode) return Promise.resolve(false);
-			if (!qrModalReady) {
+			if (!qrModalReady || (qrLogoPendingCode && qrLogoPendingCode.startsWith(activeQrCode + '\0'))) {
 				const status = document.getElementById('designStatus');
 				status.style.color = '#475569';
 				status.textContent = 'Tunggu desain termuat dulu...';
