@@ -900,7 +900,8 @@ func handleQRDesignSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	var options string
 	var showPublic int
-	if err := db.QueryRow(`SELECT options, show_public FROM qr_designs WHERE short_code = ?`, code).Scan(&options, &showPublic); err != nil {
+	var updatedAt string
+	if err := db.QueryRow(`SELECT options, show_public, COALESCE(updated_at,'') FROM qr_designs WHERE short_code = ?`, code).Scan(&options, &showPublic, &updatedAt); err != nil {
 		http.NotFound(w, r)
 		return
 	}
@@ -909,6 +910,7 @@ func handleQRDesignSettings(w http.ResponseWriter, r *http.Request) {
 		m = map[string]any{}
 	}
 	m["showPublic"] = showPublic == 1
+	m["updatedAt"] = updatedAt
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	_ = json.NewEncoder(w).Encode(m)
 }

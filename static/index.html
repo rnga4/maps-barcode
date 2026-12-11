@@ -3,9 +3,10 @@
 <head>
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+	<meta name="theme-color" content="#f1f5f9">
 	<link rel="icon" href="/public/favicon.svg" type="image/svg+xml">
 	<title>UMKM Dynamic QR & Link Manager</title>
-	<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+	<script src="/public/qrcode-generator.js"></script>
 	<style>
 		* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 		body {
@@ -814,6 +815,7 @@
 		let openMenuTrigger = null;
 		let qrModalReady = false;
 		let qrLogoPendingCode = '';
+		let qrSaveInFlight = null;
 
 		function closeActionMenu() {
 			const menu = document.getElementById('actionMenu');
@@ -1566,6 +1568,8 @@
 				document.getElementById('designStatus').style.color = '#475569';
 				document.getElementById('designStatus').textContent = 'Memuat desain tersimpan...';
 			}
+			let loadedUpdatedAt = '';
+			let loadedNotFound = false;
 			fetch('/api/qr-design-settings?code=' + encodeURIComponent(code), { cache: 'no-store' }).then(async (res) => {
 				if (activeQrCode !== code) return;
 				if (res.ok) {
@@ -1573,13 +1577,24 @@
 					if (activeQrCode !== code) return;
 					if (!presetOpts) applyModalQrOptions(options, code);
 					if (typeof options.showPublic === 'boolean') document.getElementById('modal_public').checked = options.showPublic;
-				} else if (res.status !== 404) {
+					loadedUpdatedAt = options.updatedAt || '';
+				} else if (res.status === 404) {
+					loadedNotFound = true;
+				} else {
 					throw new Error('status ' + res.status);
 				}
 				qrModalReady = true;
 				drawModalQR();
 				if (document.getElementById('designStatus').textContent === 'Memuat desain tersimpan...') {
-					document.getElementById('designStatus').textContent = '';
+					if (loadedUpdatedAt) {
+						document.getElementById('designStatus').style.color = '#64748b';
+						document.getElementById('designStatus').textContent = 'Desain tersimpan: ' + loadedUpdatedAt.replace('T', ' ').replace('Z', ' UTC');
+					} else if (loadedNotFound) {
+						document.getElementById('designStatus').style.color = '#64748b';
+						document.getElementById('designStatus').textContent = 'Belum tersimpan. Klik "Simpan Desain Link Ini".';
+					} else {
+						document.getElementById('designStatus').textContent = '';
+					}
 				}
 				if (qrLogoPendingCode && qrLogoPendingCode.startsWith(code + '\0')) {
 					document.getElementById('designStatus').style.color = '#475569';
@@ -1616,6 +1631,9 @@
 			a.download = `QR-${activeQrCode}-${opts.sizePx}px.png`;
 			a.href = canvas.toDataURL('image/png');
 			a.click();
+			if (document.getElementById('designStatus').textContent.indexOf('Belum tersimpan') !== -1) {
+				saveQrDesignForLink();
+			}
 		}
 
 		function downloadServerHD() {
@@ -1631,6 +1649,7 @@
 				status.textContent = 'Tunggu desain termuat dulu...';
 				return Promise.resolve(false);
 			}
+			if (qrSaveInFlight && typeof showPublic !== 'boolean') return qrSaveInFlight;
 			const status = document.getElementById('designStatus');
 			const options = getCurrentModalQrOptions();
 			const savedOptions = {
@@ -1648,7 +1667,9 @@
 			if (toggling) payload.show_public = showPublic;
 			status.style.color = '#475569';
 			status.textContent = 'Menyimpan desain untuk link ini...';
-			return fetch('/api/save-qr-design', {
+			const saveBtn = document.querySelector('[onclick="saveQrDesignForLink()"]');
+			if (saveBtn) saveBtn.disabled = true;
+			const p = fetch('/api/save-qr-design', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify(payload)
@@ -1661,19 +1682,30 @@
 				status.style.color = '#b91c1c';
 				status.textContent = 'Gagal menyimpan desain. Coba lagi.';
 				return false;
+			}).finally(() => {
+				if (qrSaveInFlight === p) qrSaveInFlight = null;
+				const saveBtn = document.querySelector('[onclick="saveQrDesignForLink()"]');
+				if (saveBtn) saveBtn.disabled = false;
 			});
+			qrSaveInFlight = p;
+			return p;
 		}
 
 		async function togglePublic(on) {
 			const status = document.getElementById('publishStatus');
+			const cb = document.getElementById('modal_public');
+			if (qrSaveInFlight) return;
+			cb.disabled = true;
 			status.style.color = '#475569';
 			status.textContent = on ? 'Menampilkan...' : 'Menyembunyikan...';
-			const ok = await saveQrDesignForLink(on);
+			const p = saveQrDesignForLink(on);
+			qrSaveInFlight = p;
+			const ok = await p.finally(() => { if (qrSaveInFlight === p) qrSaveInFlight = null; cb.disabled = false; });
 			if (ok) {
 				status.style.color = on ? '#047857' : '#64748b';
 				status.textContent = on ? 'Tampil di halaman publik.' : 'Disembunyikan dari halaman publik.';
 			} else {
-				document.getElementById('modal_public').checked = !on;
+				cb.checked = !on;
 				if (qrModalReady) {
 					status.style.color = '#b91c1c';
 					status.textContent = 'Gagal mengubah status publik.';
